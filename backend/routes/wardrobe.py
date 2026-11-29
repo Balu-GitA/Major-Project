@@ -1,30 +1,29 @@
 # backend/routes/wardrobe.py
-"""Wardrobe CRUD endpoints."""
+"""Wardrobe CRUD endpoints (Phase 2)."""
 
-import os
+import hashlib
 import shutil
 import uuid
 from pathlib import Path
 from typing import List, Optional
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from PIL import Image
 
 from backend.config import settings
 from backend.database import db
-from backend.schemas import (
-    WardrobeItemCreate,
-    WardrobeItemOut,
-    WardrobeItemUpdate,
-)
+from backend.schemas import WardrobeItemOut, WardrobeItemUpdate
+from backend.utils.preprocessing import dominant_color
+from backend.utils.validation import validate_category
 
 router = APIRouter()
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
-MAX_FILE_SIZE_MB = 8
+MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024  # 8 MB
 
 
-def _validate_image_file(file: UploadFile) -> Path:
-    """Validate uploaded image: extension, size, safe filename."""
+def _validate_extension(file: UploadFile) -> str:
+    """Validate the uploaded filename extension. Returns the suffix."""
     if not file.filename:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="No filename provided."
@@ -35,10 +34,7 @@ def _validate_image_file(file: UploadFile) -> Path:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unsupported image type '{suffix}'. Allowed: {sorted(ALLOWED_EXTENSIONS)}",
         )
-    # Prevent path traversal: use only the basename, then a UUID prefix.
-    safe_name = f"{uuid.uuid4().hex}{suffix}"
-    settings.wardrobe_image_dir.mkdir(parents=True, exist_ok=True)
-    return settings.wardrobe_image_dir / safe_name
+    return suffix
 
 
 @router.post(
@@ -55,26 +51,82 @@ async def upload_item(
     season_tag: Optional[str] = Form(None),
     color_metadata: Optional[str] = Form(None),
 ):
-    dest = _validate_image_file(file)
+    suffix = _validate_extension(file)
+    if confidence is not None and not 0.0 <= confidence <= 1.0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="confidence must be between 0 and 1",
+        )
+    chosen_category = category or "uncategorized"
+    if chosen_category != "uncategorized":
+        error = validate_category(chosen_category)
+        if error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
+
+    content = await file.read()
     try:
-        with dest.open("wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        file.file.close()
+    finally:
+        pass
+
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file.")
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"File too large (> {MAX_FILE_SIZE_BYTES // (1024 * 1024)} MB).",
+        )
+
+    # Content hash for duplicate detection.
+    image_hash = hashlib.sha256(content).hexdigest()
+    existing = db.get_item_by_hash(image_hash)
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": "This image is already in your wardrobe.",
+                "item_id": existing["id"],
+            },
+        )
+
+    # Verify the bytes are actually a readable image before storing.
+    from io import BytesIO
+
+    try:
+        with Image.open(BytesIO(content)) as probe:
+            probe.verify()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is not a valid image.",
+        )
+
+    # Path traversal prevention: generate an opaque UUID filename.
+    settings.wardrobe_image_dir.mkdir(parents=True, exist_ok=True)
+    dest = settings.wardrobe_image_dir / f"{uuid.uuid4().hex}{suffix}"
+    try:
+        dest.write_bytes(content)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to save image: {exc}",
         )
-    finally:
-        file.file.close()
+
+    if color_metadata is None:
+        try:
+            color_metadata = dominant_color(str(dest))
+        except Exception:  # noqa: BLE001
+            color_metadata = None
 
     item_id = db.add_item(
         image_path=str(dest),
-        category=category or "uncategorized",
+        category=chosen_category,
         confidence=confidence,
         color_metadata=color_metadata,
         formality_tag=formality_tag,
         season_tag=season_tag,
         embedding=None,  # CLIP embedding added in Phase 5
+        image_hash=image_hash,
     )
     item = db.get_item(item_id)
     if not item:
@@ -87,6 +139,10 @@ async def upload_item(
 
 @router.get("/", response_model=List[WardrobeItemOut], summary="List wardrobe items")
 def list_items(category: Optional[str] = None):
+    if category is not None:
+        error = validate_category(category)
+        if error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
     return db.get_items(category=category)
 
 
@@ -104,6 +160,10 @@ def update_item(item_id: int, update: WardrobeItemUpdate):
     if not existing:
         raise HTTPException(status_code=404, detail="Item not found")
     fields = update.model_dump(exclude_unset=True)
+    if "category" in fields and fields["category"] is not None:
+        error = validate_category(fields["category"])
+        if error:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
     if not fields:
         return existing
     db.update_item(item_id, fields)
@@ -111,12 +171,13 @@ def update_item(item_id: int, update: WardrobeItemUpdate):
     return item
 
 
-@router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a wardrobe item")
+@router.delete(
+    "/{item_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a wardrobe item"
+)
 def delete_item(item_id: int):
     item = db.get_item(item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    # Remove image file if it exists
     try:
         img_path = Path(item.get("image_path", ""))
         if img_path.exists():

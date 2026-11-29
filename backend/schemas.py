@@ -35,8 +35,7 @@ class WardrobeItemOut(WardrobeItemBase):
     embedding: Optional[List[float]] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = {"from_attributes": True}
 
 
 # --- Recommendation ---
@@ -78,8 +77,7 @@ class FeedbackOut(BaseModel):
     rating: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = {"from_attributes": True}
 
 
 # --- Health ---

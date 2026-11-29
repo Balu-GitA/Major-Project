@@ -1,31 +1,23 @@
 # TASKS.md
 
 ## Phase 0 — Project Setup (COMPLETE)
-- [x] Inspect workspace, create plan, structure, venv, deps, git, scripts, env template
-- [x] Verify environment (Python 3.15.2, torch 2.15.0+cpu, streamlit 1.67.0)
-- [x] Commit Phase 0 & push
+- [x] Workspace, plan, structure, venv, deps, git, scripts, env, verification, commit & push
 
 ## Phase 1 — Dataset Preparation (COMPLETE — dataset download pending externally)
-- [x] Verify Polyvore dataset availability / download instructions (docs/dataset.md, verified sources)
-- [x] Implement dataset loader (training/dataset.py) with documented JSON formats
-- [x] Category mapping (training/categories.py)
-- [x] Preprocessing: cleaning, splits, leakage check, positive/negative samples (training/preprocess.py)
-- [x] Synthetic demo wardrobe of 40 images (training/generate_demo_wardrobe.py)
-- [x] Tests: 16/16 passing incl. end-to-end synthetic preprocessing
-- [ ] Commit Phase 1
+- [x] Verified Polyvore sources, loader, category mapping, preprocessing, leakage check, negatives, synthetic demo wardrobe, tests, commit & push
 
-## Phase 2 — Backend Foundation
-- [x] FastAPI app + SQLite DB schema
-- [x] Wardrobe CRUD routes
-- [x] Image validation, duplicate handling, error responses
-- [x] Test backend APIs independently (passing)
-- [ ] Commit Phase 2
+## Phase 2 — Backend Foundation (COMPLETE)
+- [x] FastAPI app + SQLite DB schema + image_hash migration
+- [x] Wardrobe CRUD routes with validation, duplicate detection, dominant color
+- [x] Error handlers, timezone-aware timestamps
+- [x] 20/20 tests passing
+- [x] Commit Phase 2
 
-## Phase 3 — Frontend Foundation
-- [ ] Streamlit app + API client
-- [ ] Upload, wardrobe gallery, recommend, feedback pages
-- [ ] Upload→storage→display workflow verified
-- [ ] Commit Phase 3
+## Phase 3 — Frontend Foundation (COMPLETE)
+- [x] Streamlit app + robust API client with ApiError
+- [x] Upload, wardrobe gallery, category filters, edit/delete with confirmation
+- [x] Recommend + feedback pages (placeholder until Phase 7/8)
+- [x] Commit Phase 3
 
 ## Phase 4 — CNN Clothing Categorization
 - [ ] ResNet18/MobileNetV2 transfer learning
@@ -58,7 +50,7 @@
 - [ ] Commit Phase 8
 
 ## Phase 9 — Local Deployment
-- [ ] setup.ps1 / start.ps1 / stop.ps1
+- [ ] setup.ps1 / start.ps1 / stop.ps1 verified end-to-end
 - [ ] Health check, port config, localhost test
 - [ ] Phone-over-Wi-Fi documentation
 - [ ] Commit Phase 9

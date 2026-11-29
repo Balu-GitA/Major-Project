@@ -1,15 +1,18 @@
 # backend/database/db.py
 """SQLite database connection, schema initialization, and CRUD helpers."""
 
-import json
 import sqlite3
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timezone
 from typing import List, Optional
 
 import numpy as np
 
 from backend.config import settings
+
+
+def _utc_now() -> str:
+    """Timezone-aware UTC timestamp (RFC 3339)."""
+    return datetime.now(timezone.utc).isoformat()
 
 
 def _get_connection() -> sqlite3.Connection:
@@ -33,6 +36,7 @@ def init_db() -> None:
                 color_metadata TEXT,
                 formality_tag TEXT,
                 season_tag TEXT,
+                image_hash TEXT,
                 embedding BLOB,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -60,6 +64,13 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_outfit_items_outfit ON outfit_items(outfit_id);
             """
         )
+        # Lightweight forward migration for databases created before image_hash existed.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(wardrobe_items)")}
+        if "image_hash" not in columns:
+            conn.execute("ALTER TABLE wardrobe_items ADD COLUMN image_hash TEXT")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_wardrobe_hash ON wardrobe_items(image_hash)"
+        )
         conn.commit()
     finally:
         conn.close()
@@ -80,6 +91,7 @@ def _blob_to_embedding(blob: Optional[bytes]) -> Optional[np.ndarray]:
 
 # --- Wardrobe CRUD ---
 
+
 def add_item(
     image_path: str,
     category: str,
@@ -88,14 +100,15 @@ def add_item(
     formality_tag: Optional[str] = None,
     season_tag: Optional[str] = None,
     embedding: Optional[np.ndarray] = None,
+    image_hash: Optional[str] = None,
 ) -> int:
     conn = _get_connection()
     try:
         cur = conn.execute(
             """
             INSERT INTO wardrobe_items
-            (image_path, category, confidence, color_metadata, formality_tag, season_tag, embedding, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (image_path, category, confidence, color_metadata, formality_tag, season_tag, image_hash, embedding, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 image_path,
@@ -104,12 +117,25 @@ def add_item(
                 color_metadata,
                 formality_tag,
                 season_tag,
+                image_hash,
                 _embedding_to_blob(embedding),
-                datetime.utcnow().isoformat(),
+                _utc_now(),
             ),
         )
         conn.commit()
         return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def get_item_by_hash(image_hash: str) -> Optional[dict]:
+    """Find an existing item by its content hash (duplicate detection)."""
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM wardrobe_items WHERE image_hash = ? LIMIT 1", (image_hash,)
+        ).fetchone()
+        return _row_to_dict(row) if row else None
     finally:
         conn.close()
 
@@ -149,9 +175,7 @@ def update_item(item_id: int, fields: dict) -> bool:
     values = list(fields.values()) + [item_id]
     conn = _get_connection()
     try:
-        cur = conn.execute(
-            f"UPDATE wardrobe_items SET {cols} WHERE id = ?", values
-        )
+        cur = conn.execute(f"UPDATE wardrobe_items SET {cols} WHERE id = ?", values)
         conn.commit()
         return cur.rowcount > 0
     finally:
@@ -179,6 +203,7 @@ def item_count() -> int:
 
 # --- Outfit / Feedback ---
 
+
 def add_outfit(
     occasion: Optional[str],
     weather_context: Optional[str],
@@ -192,7 +217,7 @@ def add_outfit(
             INSERT INTO outfits (occasion, weather_context, compatibility_score, created_at)
             VALUES (?, ?, ?, ?)
             """,
-            (occasion, weather_context, compatibility_score, datetime.utcnow().isoformat()),
+            (occasion, weather_context, compatibility_score, _utc_now()),
         )
         outfit_id = cur.lastrowid
         for pos, item_id in enumerate(item_ids):
@@ -211,10 +236,21 @@ def add_feedback(outfit_id: int, rating: int) -> int:
     try:
         cur = conn.execute(
             "INSERT INTO feedback (outfit_id, rating, created_at) VALUES (?, ?, ?)",
-            (outfit_id, rating, datetime.utcnow().isoformat()),
+            (outfit_id, rating, _utc_now()),
         )
         conn.commit()
         return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def get_feedback_by_id(feedback_id: int) -> Optional[dict]:
+    conn = _get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM feedback WHERE id = ?", (feedback_id,)
+        ).fetchone()
+        return _row_to_dict(row) if row else None
     finally:
         conn.close()
 
@@ -251,13 +287,13 @@ def get_outfit_items(outfit_id: int) -> List[dict]:
 
 # --- Helpers ---
 
+
 def _row_to_dict(row) -> dict:
     if row is None:
         return {}
     if hasattr(row, "keys"):
         d = {k: row[k] for k in row.keys()}
     else:
-        # Plain tuple fallback (should not happen when row_factory is set)
         d = {f"col{i}": v for i, v in enumerate(row)}
     if d.get("embedding") is not None:
         try:

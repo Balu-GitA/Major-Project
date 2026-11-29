@@ -1,32 +1,33 @@
 # backend/main.py
 """FastAPI application entry point.
 
-Loads AI models once at startup and registers all API routes.
+The AI models are loaded lazily by their respective modules on first use
+and cached, so the API boots quickly even when large checkpoints are absent.
 """
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
-from backend.config import settings
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
 from backend.database.db import init_db
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
+    # Startup: ensure schema exists. Models are cached on first inference use.
     init_db()
-    # AI models are loaded lazily/in their respective modules;
-    # placeholders kept so the app boots without trained checkpoints.
     yield
-    # Shutdown
-    pass
+    # Shutdown: no persistent resources to close.
 
 
 app = FastAPI(
     title="Fashion Recommendation & Smart Digital Wardrobe API",
     description="Backend for own-wardrobe outfit recommendations.",
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
 )
 
@@ -38,14 +39,32 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Route registration (imported after app creation to avoid circular imports)
-from backend.routes import wardrobe, recommendations, feedback  # noqa: E402
+
+# --- Consistent JSON error responses ---
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    detail = exc.detail
+    if isinstance(detail, (dict, list)):
+        return JSONResponse(status_code=exc.status_code, content={"error": detail})
+    return JSONResponse(status_code=exc.status_code, content={"detail": detail})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Validation failed", "errors": exc.errors()},
+    )
+
+
+# Route registration (after app creation to avoid circular imports)
+from backend.routes import feedback, recommendations, wardrobe  # noqa: E402
 
 app.include_router(wardrobe.router, prefix="/wardrobe", tags=["wardrobe"])
 app.include_router(recommendations.router, tags=["recommendations"])
 app.include_router(feedback.router, tags=["feedback"])
 
 
-@app.get("/health", response_model=dict)
+@app.get("/health", summary="Health check")
 async def health():
     return {"status": "ok", "service": "fashion-recommendation-backend"}
