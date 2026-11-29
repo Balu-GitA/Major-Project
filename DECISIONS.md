@@ -17,10 +17,10 @@ Each entry: Date | Decision | Rationale | Impact
 - **Rationale:** Remote had 1 pre-existing commit (`plan.md`); push was rejected. Merging preserves both histories (no force push / rewrite).
 - **Impact:** Remote `plan.md` retained in history; local `PROJECT_PLAN.md` is the immutable blueprint.
 
-### 2026-11-29 | Polyvore dataset NOT downloaded (external blocker)
-- **Decision:** Do not claim the Polyvore dataset was downloaded. Provide verified download instructions in `docs/dataset.md`; loader/preprocessing implemented and tested on synthetic fixtures.
-- **Rationale:** Dataset is external (Apache-2.0, xthan/polyvore-dataset), requires user action or Colab; project rules forbid fabricating dataset claims.
-- **Impact:** Training and FITB/CP evaluation remain PENDING until the user downloads data and checkpoints. Exact commands documented.
+### 2026-11-29 | Polyvore metadata downloaded; images/checkpoints still pending
+- **Decision:** Download official Polyvore metadata/splits from `xthan/polyvore-dataset` (Apache-2.0) into local `datasets/polyvore/` for evaluation prep; keep `datasets/` gitignored. Do **not** download Kaggle images (requires account/auth) and do **not** fabricate trained checkpoints/metrics.
+- **Rationale:** User asked to download what can be downloaded. Metadata/txt/json splits are publicly available; image archive and model training require external credentials/compute.
+- **Impact:** FITB/CP evaluation scripts can detect dataset files but remain **PENDING** until Kaggle images are placed and trained checkpoints exist in `backend/checkpoints/`. No fabricated metrics.
 
 ### 2026-11-29 | Synthetic demo wardrobe of 40 placeholder images
 - **Decision:** Generate 40 clearly-labeled SYNTHETIC placeholder images (8 per category) via `training/generate_demo_wardrobe.py` for pipeline testing.
