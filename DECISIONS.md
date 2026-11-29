@@ -26,3 +26,13 @@ Each entry: Date | Decision | Rationale | Impact
 - **Decision:** Generate 40 clearly-labeled SYNTHETIC placeholder images (8 per category) via `training/generate_demo_wardrobe.py` for pipeline testing.
 - **Rationale:** Need a 30–50 item demo wardrobe to exercise upload→embed→recommend without fabricating real fashion photos or claiming dataset downloads.
 - **Impact:** Images are runtime-only (gitignored), labeled "SYNTHETIC" on the image itself; must be replaced with user-provided photos for a genuine demo.
+
+### 2026-11-29 | CLIP installed from OpenAI GitHub
+- **Decision:** Install `clip` via `pip install git+https://github.com/openai/CLIP.git` in the venv.
+- **Rationale:** Needed for Phase 5 embeddings; package not in PyPI as `clip` for this environment.
+- **Impact:** `backend/requirements.txt` documents the source; offline/locked environments need the wheel prebuilt.
+
+### 2026-11-29 | Heuristic recommendation fallback when model/checkpoint unavailable
+- **Decision:** Recommendation engine returns a heuristic score (occasion-weighted) when Transformer checkpoint or embeddings are unavailable, and labels `score_source` as `heuristic`.
+- **Rationale:** The app must remain functional for demo without trained checkpoints; but it must not fabricate "trained model" scores.
+- **Impact:** Responses include `model_loaded`/`model_error`. Real Transformer scoring is used only when checkpoint+embeddings are present. This is documented as a temporary fallback, not a final evaluation result.

@@ -1,35 +1,167 @@
 # backend/models/compatibility.py
 """Transformer compatibility model (Phase 6).
 
-Placeholder stub. Real implementation: CLIP item embeddings + category
-embeddings + Transformer encoder + learnable cross-attention query + MLP
-head -> sigmoid compatibility score. Loaded once at startup for inference.
+Architecture (per PROJECT_PLAN.md):
+- CLIP item embeddings (512-dim) projected to d_model
+- Learnable category embeddings added to item projections
+- Transformer encoder (multi-head self-attention) over variable-length outfits
+- Learnable cross-attention query attends over encoded items -> outfit vector
+- MLP head + sigmoid -> compatibility score in [0, 1]
+
+This file defines the model for both training and inference. Inference loads a
+trained checkpoint; no model is trained during API requests. If no checkpoint
+is present, scoring returns None (no fabricated score).
 """
 
-from typing import List, Optional
+from __future__ import annotations
+
 from pathlib import Path
+from threading import Lock
+from typing import List, Optional, Sequence
 
 import numpy as np
+import torch
+from torch import nn
+
+
+CATEGORIES = ["Tops", "Bottoms", "Shoes", "Outerwear", "Accessories", "Other"]
+CATEGORY_TO_IDX = {c: i for i, c in enumerate(CATEGORIES)}
+
+
+class OutfitCompatibilityModel(nn.Module):
+    """Transformer + learnable cross-attention outfit compatibility scorer."""
+
+    def __init__(
+        self,
+        input_dim: int = 512,
+        d_model: int = 256,
+        nhead: int = 8,
+        num_layers: int = 2,
+        dim_feedforward: int = 512,
+        dropout: float = 0.1,
+        num_categories: int = len(CATEGORIES),
+    ):
+        super().__init__()
+        self.input_proj = nn.Linear(input_dim, d_model)
+        self.category_emb = nn.Embedding(num_categories, d_model)
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=d_model,
+            nhead=nhead,
+            dim_feedforward=dim_feedforward,
+            dropout=dropout,
+            batch_first=True,
+            activation="gelu",
+        )
+        self.encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.outfit_query = nn.Parameter(torch.randn(1, 1, d_model))
+        self.cross_attn = nn.MultiheadAttention(
+            embed_dim=d_model, num_heads=nhead, dropout=dropout, batch_first=True
+        )
+        self.norm = nn.LayerNorm(d_model)
+        self.head = nn.Sequential(
+            nn.Linear(d_model, 128),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, 1),
+        )
+
+    def forward(
+        self,
+        item_embeddings: torch.Tensor,  # (B, N, input_dim)
+        category_ids: torch.Tensor,  # (B, N)
+        mask: Optional[torch.Tensor] = None,  # (B, N) True for padding
+    ) -> torch.Tensor:
+        x = self.input_proj(item_embeddings) + self.category_emb(category_ids)
+        x = self.encoder(x, src_key_padding_mask=mask)
+        bsz = x.size(0)
+        q = self.outfit_query.expand(bsz, -1, -1)
+        attn_out, _ = self.cross_attn(q, x, x, key_padding_mask=mask, need_weights=False)
+        outfit = self.norm(attn_out.squeeze(1))
+        logits = self.head(outfit).squeeze(-1)
+        return torch.sigmoid(logits)
 
 
 class CompatibilityModel:
-    """Outfit compatibility scorer."""
+    """Inference wrapper for the trained compatibility checkpoint."""
 
     def __init__(self, checkpoint_path: Optional[str] = None, device: str = "cpu"):
-        self.checkpoint_path = checkpoint_path
-        self.device = device
+        self.checkpoint_path = Path(checkpoint_path) if checkpoint_path else None
+        self.device = torch.device(device)
+        self.model: Optional[OutfitCompatibilityModel] = None
         self.loaded = False
+        self.load_error: Optional[str] = None
+        self._lock = Lock()
 
     def load(self) -> None:
-        """Load trained checkpoint. No-op until Phase 6."""
-        self.loaded = True
+        with self._lock:
+            if self.loaded or self.load_error:
+                return
+            if self.checkpoint_path is None or not self.checkpoint_path.exists():
+                self.load_error = (
+                    f"Checkpoint not found: {self.checkpoint_path}. "
+                    "Train the compatibility model (training/train_compatibility.py)."
+                )
+                return
+            try:
+                payload = torch.load(self.checkpoint_path, map_location=self.device)
+                cfg = payload.get("config", {})
+                model = OutfitCompatibilityModel(
+                    input_dim=cfg.get("input_dim", 512),
+                    d_model=cfg.get("d_model", 256),
+                    nhead=cfg.get("nhead", 8),
+                    num_layers=cfg.get("num_layers", 2),
+                    dim_feedforward=cfg.get("dim_feedforward", 512),
+                    dropout=cfg.get("dropout", 0.1),
+                )
+                state = payload.get("model_state_dict", payload)
+                model.load_state_dict(state)
+                model.to(self.device)
+                model.eval()
+                self.model = model
+                self.loaded = True
+                self.load_error = None
+            except Exception as exc:  # noqa: BLE001
+                self.model = None
+                self.loaded = False
+                self.load_error = f"Failed to load compatibility checkpoint: {exc}"
 
-    def score_outfit(self, item_embeddings: List[np.ndarray], categories: Optional[List[str]] = None) -> Optional[float]:
-        """Return compatibility score in [0, 1]. Not implemented until Phase 6."""
-        return None
+    def score_outfit(
+        self,
+        item_embeddings: Sequence[np.ndarray],
+        categories: Optional[Sequence[str]] = None,
+    ) -> Optional[float]:
+        """Return compatibility score in [0, 1], or None if unavailable."""
+        if not self.loaded:
+            self.load()
+        if not self.loaded or self.model is None:
+            return None
+        if not item_embeddings:
+            return None
+        try:
+            emb = torch.tensor(np.stack(item_embeddings), dtype=torch.float32).unsqueeze(0).to(self.device)
+            cats = categories or ["Other"] * len(item_embeddings)
+            cat_ids = torch.tensor(
+                [[CATEGORY_TO_IDX.get(c, CATEGORY_TO_IDX["Other"]) for c in cats]],
+                dtype=torch.long,
+                device=self.device,
+            )
+            mask = torch.zeros((1, emb.size(1)), dtype=torch.bool, device=self.device)
+            with torch.no_grad():
+                score = self.model(emb, cat_ids, mask=mask)
+            return float(score.item())
+        except Exception:  # noqa: BLE001
+            return None
 
     def is_loaded(self) -> bool:
         return self.loaded
+
+    def status(self) -> dict:
+        return {
+            "loaded": self.loaded,
+            "device": str(self.device),
+            "checkpoint": str(self.checkpoint_path) if self.checkpoint_path else None,
+            "error": self.load_error,
+        }
 
 
 compatibility_model = CompatibilityModel()

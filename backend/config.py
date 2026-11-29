@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     categorizer_checkpoint: str = "backend/checkpoints/categorizer.pt"
     compatibility_checkpoint: str = "backend/checkpoints/compatibility.pt"
     clip_model_name: str = "ViT-B/32"
+    model_backbone: str = "resnet18"
 
     model_config = {
         "env_file": ".env",

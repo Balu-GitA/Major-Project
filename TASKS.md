@@ -3,63 +3,56 @@
 ## Phase 0 — Project Setup (COMPLETE)
 - [x] Workspace, plan, structure, venv, deps, git, scripts, env, verification, commit & push
 
-## Phase 1 — Dataset Preparation (COMPLETE — dataset download pending externally)
-- [x] Verified Polyvore sources, loader, category mapping, preprocessing, leakage check, negatives, synthetic demo wardrobe, tests, commit & push
+## Phase 1 — Dataset Preparation (COMPLETE — external download pending)
+- [x] Verified Polyvore sources, loader, mapping, preprocessing, leakage checks, negatives, synthetic demo wardrobe, tests
 
 ## Phase 2 — Backend Foundation (COMPLETE)
-- [x] FastAPI app + SQLite DB schema + image_hash migration
-- [x] Wardrobe CRUD routes with validation, duplicate detection, dominant color
-- [x] Error handlers, timezone-aware timestamps
-- [x] 20/20 tests passing
-- [x] Commit Phase 2
+- [x] FastAPI app + SQLite schema/migration, CRUD, validation, dedupe, error handlers, tests
 
 ## Phase 3 — Frontend Foundation (COMPLETE)
-- [x] Streamlit app + robust API client with ApiError
-- [x] Upload, wardrobe gallery, category filters, edit/delete with confirmation
-- [x] Recommend + feedback pages (placeholder until Phase 7/8)
-- [x] Commit Phase 3
+- [x] Streamlit app + API client + upload/wardrobe/recommend/feedback pages
 
-## Phase 4 — CNN Clothing Categorization
-- [ ] ResNet18/MobileNetV2 transfer learning
-- [ ] 5-category classification + confidence
-- [ ] Manual category correction
-- [ ] Commit Phase 4
+## Phase 4 — CNN Clothing Categorization (COMPLETE - code/training; checkpoint pending)
+- [x] ResNet18/MobileNetV2 checkpoint loader + predict + confidence
+- [x] Training script `training/train_categorizer.py`
+- [x] Manual category correction supported in UI/API
+- [x] No ImageNet-only predictions presented as wardrobe classification
 
-## Phase 5 — CLIP Image Embeddings
-- [ ] CLIP ViT-B/32 integration
-- [ ] Embedding extraction, normalization, SQLite storage
-- [ ] Model loaded once at startup; CPU/GPU
-- [ ] Commit Phase 5
+## Phase 5 — CLIP Image Embeddings (COMPLETE - runtime; best-effort)
+- [x] CLIP ViT-B/32 integration, L2-normalized 512-dim embedding
+- [x] Stored in SQLite BLOB; loaded once/cached
+- [x] Extraction script `training/extract_embeddings.py`
+- [x] CPU supported (CUDA optional)
 
-## Phase 6 — Transformer Compatibility Model
-- [ ] Custom Transformer + cross-attention architecture
-- [ ] Training pipeline (Polyvore positives/negatives)
-- [ ] Checkpoint loading for inference
-- [ ] Commit Phase 6
+## Phase 6 — Transformer Compatibility Model (COMPLETE - code/training; checkpoint pending)
+- [x] Transformer encoder + category embeddings + learnable cross-attention query + MLP+sigmoid
+- [x] Training script `training/train_compatibility.py`
+- [x] Checkpoint loader for inference; no training during API requests
 
-## Phase 7 — Context-Aware Recommendation Engine
-- [ ] OpenWeatherMap integration + manual fallback
-- [ ] Occasion filtering (Casual/Formal/Party)
-- [ ] Bounded candidate generation, top-K ranking
-- [ ] Commit Phase 7
+## Phase 7 — Context-Aware Recommendation Engine (COMPLETE - with labeled fallback)
+- [x] OpenWeatherMap integration + manual fallback (never fabricates live weather)
+- [x] Occasion filtering (Casual/Formal/Party)
+- [x] Bounded candidate generation from owned wardrobe items only
+- [x] Top-K ranking, dedupe, feedback persistence
+- [x] Heuristic fallback clearly labeled when checkpoint/embeddings missing
 
-## Phase 8 — Recommendation Interface
-- [ ] Polished recommendation page
-- [ ] Outfit cards, scores, explanations, feedback 1–5
-- [ ] Responsive (desktop/mobile)
+## Phase 8 — Recommendation Interface (IN PROGRESS)
+- [x] Occasion/city/manual weather inputs, recommendation cards, scores, explanations, feedback
+- [ ] Responsive polish + image rendering from backend file paths across OS contexts
 - [ ] Commit Phase 8
 
 ## Phase 9 — Local Deployment
-- [ ] setup.ps1 / start.ps1 / stop.ps1 verified end-to-end
-- [ ] Health check, port config, localhost test
+- [x] setup/start/stop scripts present
+- [ ] End-to-end localhost smoke test (backend+frontend)
 - [ ] Phone-over-Wi-Fi documentation
 - [ ] Commit Phase 9
 
-## Phase 10 — Evaluation and Testing
-- [ ] FITB accuracy, CP AUC
+## Phase 10 — Evaluation and Testing (BLOCKED externally)
+- [ ] FITB accuracy (requires Polyvore + checkpoints)
+- [ ] CP AUC
 - [ ] Qualitative ratings
 - [ ] Ablation study
-- [ ] TEST_REPORT.md
+- [ ] TEST_REPORT.md with actual results or explicit pending instructions
 - [ ] Commit Phase 10
 
 ## Phase 11 — Final Documentation

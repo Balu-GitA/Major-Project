@@ -13,13 +13,25 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from backend.config import settings
 from backend.database.db import init_db
+from backend.models.categorizer import categorizer
+from backend.models.compatibility import compatibility_model
+from backend.models.embedder import embedder
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure schema exists. Models are cached on first inference use.
+    # Startup: ensure schema exists and configure model singletons.
     init_db()
+    categorizer.checkpoint_path = settings.base_dir / settings.categorizer_checkpoint
+    categorizer.device = settings.device
+    categorizer.backbone_name = settings.model_backbone
+    embedder.model_name = settings.clip_model_name
+    embedder.device = settings.device
+    compatibility_model.checkpoint_path = settings.base_dir / settings.compatibility_checkpoint
+    compatibility_model.device = settings.device
+    # Models load lazily on first inference and are cached (no per-request load).
     yield
     # Shutdown: no persistent resources to close.
 
@@ -67,4 +79,12 @@ app.include_router(feedback.router, tags=["feedback"])
 
 @app.get("/health", summary="Health check")
 async def health():
-    return {"status": "ok", "service": "fashion-recommendation-backend"}
+    return {
+        "status": "ok",
+        "service": "fashion-recommendation-backend",
+        "models": {
+            "categorizer": categorizer.status(),
+            "embedder": embedder.status(),
+            "compatibility": compatibility_model.status(),
+        },
+    }

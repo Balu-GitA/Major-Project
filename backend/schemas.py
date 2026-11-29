@@ -63,6 +63,9 @@ class RecommendationOut(BaseModel):
 class RecommendationList(BaseModel):
     recommendations: List[RecommendationOut]
     weather_context: Optional[str] = None
+    message: Optional[str] = None
+    model_loaded: Optional[bool] = None
+    model_error: Optional[str] = None
 
 
 # --- Feedback ---

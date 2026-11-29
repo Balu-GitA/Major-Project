@@ -118,6 +118,28 @@ async def upload_item(
         except Exception:  # noqa: BLE001
             color_metadata = None
 
+    # Phase 4: auto-categorize when no user category was provided and a trained
+    # checkpoint is loaded. We never present ImageNet-only predictions as valid.
+    if category is None:
+        try:
+            from backend.models.categorizer import categorizer
+
+            pred_cat, pred_conf = categorizer.predict(str(dest))
+            if pred_cat is not None:
+                chosen_category = pred_cat
+                confidence = pred_conf
+        except Exception:  # noqa: BLE001
+            pass
+
+    # Phase 5: generate CLIP embedding (best-effort; stored if available).
+    embedding = None
+    try:
+        from backend.models.embedder import embedder
+
+        embedding = embedder.embed(str(dest))
+    except Exception:  # noqa: BLE001
+        embedding = None
+
     item_id = db.add_item(
         image_path=str(dest),
         category=chosen_category,
@@ -125,7 +147,7 @@ async def upload_item(
         color_metadata=color_metadata,
         formality_tag=formality_tag,
         season_tag=season_tag,
-        embedding=None,  # CLIP embedding added in Phase 5
+        embedding=embedding,
         image_hash=image_hash,
     )
     item = db.get_item(item_id)
