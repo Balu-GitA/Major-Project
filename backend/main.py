@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.config import settings
@@ -24,6 +25,7 @@ from backend.models.embedder import embedder
 async def lifespan(app: FastAPI):
     # Startup: ensure schema exists and configure model singletons.
     init_db()
+    settings.wardrobe_image_dir.mkdir(parents=True, exist_ok=True)
     categorizer.checkpoint_path = settings.base_dir / settings.categorizer_checkpoint
     categorizer.device = settings.device
     categorizer.backbone_name = settings.model_backbone
@@ -75,6 +77,14 @@ from backend.routes import feedback, recommendations, wardrobe  # noqa: E402
 app.include_router(wardrobe.router, prefix="/wardrobe", tags=["wardrobe"])
 app.include_router(recommendations.router, tags=["recommendations"])
 app.include_router(feedback.router, tags=["feedback"])
+
+# Serve uploaded wardrobe images for the frontend
+settings.wardrobe_image_dir.mkdir(parents=True, exist_ok=True)
+app.mount(
+    "/wardrobe-images",
+    StaticFiles(directory=str(settings.wardrobe_image_dir)),
+    name="wardrobe-images",
+)
 
 
 @app.get("/health", summary="Health check")

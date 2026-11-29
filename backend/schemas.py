@@ -50,6 +50,7 @@ class RecommendationRequest(BaseModel):
 class OutfitItemOut(BaseModel):
     item_id: int
     image_path: str
+    image_url: Optional[str] = None
     category: str
 
 

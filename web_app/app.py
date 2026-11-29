@@ -115,8 +115,11 @@ def show_wardrobe(client: ApiClient) -> None:
         col = cols[idx % 3]
         with col:
             st.markdown(f"**#{item['id']} — {item['category']}**")
+            img_url = item.get("image_url")
             img_path = item.get("image_path")
-            if img_path and Path(img_path).exists():
+            if img_url:
+                st.image(f"{API_BASE}{img_url}", width="stretch")
+            elif img_path and Path(img_path).exists():
                 st.image(img_path, width="stretch")
             else:
                 st.caption(f"Image: {img_path}")
@@ -189,7 +192,10 @@ def show_recommendations(client: ApiClient) -> None:
                     st.write(rec.get("explanation", ""))
                     for item in rec.get("items", []):
                         st.write(f"- {item.get('category')}: item #{item.get('item_id')}")
-                        if item.get("image_path") and Path(item["image_path"]).exists():
+                        img_url = item.get("image_url")
+                        if img_url:
+                            st.image(f"{API_BASE}{img_url}", width=140)
+                        elif item.get("image_path") and Path(item["image_path"]).exists():
                             st.image(item["image_path"], width=140)
         except ApiError as exc:
             st.error(f"Recommendations failed: {exc.message}")

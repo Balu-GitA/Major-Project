@@ -2,9 +2,11 @@
 """Image validation and preprocessing helpers."""
 
 from pathlib import Path
-from typing import Tuple
+from typing import Optional, Tuple
 
 from PIL import Image
+
+from backend.config import settings
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 MAX_FILE_SIZE_MB = 8
@@ -26,6 +28,28 @@ def load_image(image_path: str) -> Image.Image:
 
 def safe_filename(filename: str) -> str:
     return Path(filename).name  # basename only, prevents traversal
+
+
+def public_image_url(image_path: Optional[str]) -> Optional[str]:
+    """Convert a stored image path to a backend-served URL, if possible."""
+    if not image_path:
+        return None
+    try:
+        p = Path(image_path)
+        base = settings.wardrobe_image_dir
+        # If stored path is under wardrobe_image_dir, expose relative name.
+        try:
+            rel = p.resolve().relative_to(base.resolve())
+            return f"/wardrobe-images/{rel.as_posix()}"
+        except Exception:  # noqa: BLE001
+            pass
+        # Fallback: if it's just a filename that exists in base dir
+        candidate = base / p.name
+        if candidate.exists():
+            return f"/wardrobe-images/{p.name}"
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def dominant_color(image_path: str, palette_size: int = 3) -> str:

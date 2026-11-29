@@ -13,7 +13,7 @@ from PIL import Image
 from backend.config import settings
 from backend.database import db
 from backend.schemas import WardrobeItemOut, WardrobeItemUpdate
-from backend.utils.preprocessing import dominant_color
+from backend.utils.preprocessing import dominant_color, public_image_url
 from backend.utils.validation import validate_category
 
 router = APIRouter()
@@ -156,6 +156,7 @@ async def upload_item(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Item saved but could not be retrieved.",
         )
+    item["image_url"] = public_image_url(item.get("image_path"))
     return item
 
 
@@ -165,7 +166,10 @@ def list_items(category: Optional[str] = None):
         error = validate_category(category)
         if error:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=error)
-    return db.get_items(category=category)
+    items = db.get_items(category=category)
+    for it in items:
+        it['image_url'] = public_image_url(it.get('image_path'))
+    return items
 
 
 @router.get("/{item_id}", response_model=WardrobeItemOut, summary="Get a wardrobe item")
@@ -173,6 +177,7 @@ def get_item(item_id: int):
     item = db.get_item(item_id)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    item['image_url'] = public_image_url(item.get('image_path'))
     return item
 
 
@@ -190,6 +195,8 @@ def update_item(item_id: int, update: WardrobeItemUpdate):
         return existing
     db.update_item(item_id, fields)
     item = db.get_item(item_id)
+    if item:
+        item['image_url'] = public_image_url(item.get('image_path'))
     return item
 
 

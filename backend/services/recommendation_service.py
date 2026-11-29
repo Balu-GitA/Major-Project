@@ -18,6 +18,7 @@ from typing import Dict, List, Optional
 from backend.database import db
 from backend.models.compatibility import compatibility_model
 from backend.utils.occasion_filter import filter_by_occasion, is_supported_occasion
+from backend.utils.preprocessing import public_image_url
 from backend.utils.weather import WeatherContext, weather_service
 
 
@@ -162,6 +163,7 @@ class RecommendationService:
                         {
                             "item_id": it["id"],
                             "image_path": it.get("image_path", ""),
+                            "image_url": public_image_url(it.get("image_path")),
                             "category": it.get("category", ""),
                         }
                         for it in items
