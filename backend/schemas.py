@@ -32,6 +32,7 @@ class WardrobeItemUpdate(BaseModel):
 class WardrobeItemOut(WardrobeItemBase):
     id: int
     image_path: str
+    image_url: Optional[str] = None
     embedding: Optional[List[float]] = None
     created_at: datetime
 
