@@ -14,3 +14,22 @@
 
 ### Verified
 - 20/20 tests passing (API CRUD, dedupe, invalid extension/content/category, feedback, dataset, db, models, recommendations)
+
+## [0.4.0] — 2026-11-29 — Phases 4–7: AI Models & Recommendation Engine
+### Added
+- CNN categorizer: checkpoint-based ResNet18/MobileNetV2 loader/predict/confidence; training script `training/train_categorizer.py`
+- CLIP embedder: frozen ViT-B/32, 512-dim L2-normalized embeddings, cached, SQLite BLOB storage; `training/extract_embeddings.py`
+- Compatibility model: Transformer encoder + category embeddings + learnable cross-attention query + MLP+sigmoid; checkpoint inference; `training/train_compatibility.py`
+- Recommendation service: OpenWeatherMap/manual fallback (no fabricated live weather), occasion filter, bounded candidate generation, dedupe, top-K, feedback persistence, labeled heuristic fallback
+- Routes: GET/POST `/recommendations`, feedback endpoints
+
+## [0.5.0] — 2026-11-29 — Phases 8–11: Polish, Docs, Evaluation Status
+### Added
+- Backend serves wardrobe images at `/wardrobe-images`; `image_url` exposed in schemas/responses
+- Docs: README, architecture, API, dataset, training, deployment, user manual, literature review, demo script, viva questions, final delivery report
+- Evaluation: runnable PENDING reporters for FITB/CP-AUC/ablation (no fabricated metrics)
+
+### Verified
+- **21 passed, 3 warnings** (`pytest tests/ -q`, 2026-11-29)
+- Smoke checks: health OK, upload returns `image_url`, evaluation scripts return PENDING with blockers
+- Phase 10 real metrics remain BLOCKED pending Polyvore dataset + trained checkpoints

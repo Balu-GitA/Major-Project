@@ -1,33 +1,34 @@
 # TEST_REPORT.md
 
-# Testing Results
+## Automated Test Results (actual)
+| Date | Command | Result | Notes |
+|---|---|---:|---|
+| 2026-11-29 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **21 passed, 3 warnings** | Warnings: Starlette TestClient httpx deprecation, torch jit FutureWarning |
 
-## Format
-Phase | Test | Result | Date | Notes
+## Test Coverage by Area
+| Area | Tests | Status |
+|---|---:|---|
+| API (health, upload CRUD, validation, dedupe, feedback) | 8 | PASS |
+| Database (CRUD, category filter, isolated tmp DB) | 2 | PASS |
+| Dataset/preprocess (mapping, cleaning, leakage, negatives, end-to-end synthetic) | 6 | PASS |
+| Models (categorizer/embedder/compatibility placeholder/status behavior) | 3 | PASS |
+| Recommendations (empty wardrobe, minimal wardrobe scored outfit) | 2 | PASS |
 
-## Entries
-Phase 0 | tests/ (10 tests) | PASS | 2026-11-29 | Baseline
-Phase 1 | tests/test_dataset.py (6 tests) | PASS | 2026-11-29 | Synthetic fixture end-to-end
-Phase 2 | tests/test_api.py (8 tests) | PASS | 2026-11-29 | Health, upload CRUD, dedupe 409, invalid ext/content/category, missing file, feedback
-Phase 2 | tests/test_database.py (2 tests) | PASS | 2026-11-29 | CRUD + category filter (isolated tmp DB)
-Phase 7 | tests/test_recommendations.py (2 tests) | PASS | 2026-11-29 | Empty wardrobe; minimal wardrobe produces scored outfits with outfit_id
+## Smoke Checks (actual)
+| Date | Check | Result |
+|---|---|---|
+| 2026-11-29 | `TestClient(app).get('/health')` | PASS (`status=ok`, model status exposed) |
+| 2026-11-29 | Upload/list via TestClient | PASS (201 upload; `image_url` returned; list returns item) |
 
-## Summary
-- Automated tests: **21/21 passing** (2026-11-29)
-- Backend API tests: passing
-- Database tests: passing
-- Model tests: passing (placeholders + status behavior)
-- Recommendation tests: passing (heuristic fallback, no checkpoints required)
-- Dataset/preprocessing tests: passing
-- Evaluation (FITB, CP AUC, qualitative, ablation): **PENDING / BLOCKED** — requires downloaded Polyvore dataset + trained checkpoints (see `docs/dataset.md`, `DECISIONS.md`)
+## Phase 10 Evaluation — PENDING / BLOCKED (no fabricated metrics)
+| Evaluation | Status | Blocker | Exact next command |
+|---|---|---|---|
+| FITB Accuracy | PENDING | Polyvore dataset + trained compatibility checkpoint unavailable | `.\.venv\Scripts\python.exe evaluation/evaluate_fitb.py --dataset datasets/polyvore --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/fitb.json` |
+| CP AUC | PENDING | Polyvore dataset + trained compatibility checkpoint unavailable | `.\.venv\Scripts\python.exe evaluation/evaluate_cp_auc.py --dataset datasets/polyvore --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/cp_auc.json` |
+| Ablation (weather/occasion on/off) | PENDING | Needs demo wardrobe + recommendation service baseline run; real model improves confidence | `.\.venv\Scripts\python.exe evaluation/ablation_study.py --output evaluation/results/ablation.json` |
+| Qualitative user ratings (1–5) | PENDING | Requires real demo users/wardrobe session | Collect ratings via UI; export/record mean, count, stddev in `evaluation/results/qualitative.json` |
 
-## Commands
-```powershell
-cd D:\balu\Major-Project
-.\.venv\Scripts\python.exe -m pytest tests/ -q
-```
-
-## Known limitations
-- torch CPU-only locally (no CUDA); training targeted for Google Colab.
-- No trained categorizer/compatibility checkpoints in repo. Recommendation `score_source` may be `heuristic` until checkpoints+embeddings available.
-- Real Polyvore images not present; demo wardrobe images are synthetic placeholders.
+## Limitations
+- torch CPU-only locally (no CUDA detected).
+- No trained categorizer/compatibility checkpoints in repo; recommendations may be `score_source=heuristic`.
+- Polyvore not downloaded; dataset-dependent evaluation not run.

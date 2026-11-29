@@ -7,32 +7,26 @@ Local path: D:\balu\Major-Project
 Git identity: iamdineshreddy / madduladineshreddy78@gmail.com  
 
 ## Current Status
-Phases 0–9 implemented; Phase 10 evaluation **blocked externally** (Polyvore + trained checkpoints); Phase 11 docs partially complete.
+Phases 0–9 implemented; Phase 11 docs/report completed for current state. Phase 10 real-model evaluation **BLOCKED** by missing external Polyvore dataset and trained checkpoints.
 
-## Completed Phases
-- Phase 0: Project Setup
-- Phase 1: Dataset Preparation (Polyvore download pending externally)
-- Phase 2: Backend Foundation
-- Phase 3: Frontend Foundation
-- Phase 4: CNN Categorization (checkpoint-based; training script present)
-- Phase 5: CLIP Embeddings (ViT-B/32, 512-dim, cached, SQLite BLOB)
-- Phase 6: Transformer Compatibility (architecture + training script + inference loader)
-- Phase 7: Recommendation Engine (weather+occasion+bounded candidates+top-K; labeled heuristic fallback)
-- Phase 8: Recommendation Interface (functional in Streamlit)
-- Phase 9: Local Deployment scripts + image serving + smoke checks
+## Completed
+- Phase 0: Setup/plan/structure/git/scripts/env
+- Phase 1: Dataset loader/preprocess/category mapping/synthetic demo (download pending)
+- Phase 2: FastAPI+SQLite CRUD, validation, dedupe, errors
+- Phase 3: Streamlit UI workflows
+- Phase 4: CNN categorizer checkpoint loader + training script
+- Phase 5: CLIP ViT-B/32 embeddings, cached, SQLite
+- Phase 6: Transformer compatibility model + training script + inference loader
+- Phase 7: Weather/occasion/bounded candidates/top-K, labeled heuristic fallback
+- Phase 8: Recommendation UI with scores/explanations/feedback
+- Phase 9: Local deployment scripts, image serving, smoke checks
+- Phase 11: Docs (README, API, arch, dataset, training, deployment, user manual, literature, demo, viva), final delivery report
 
-## Pending / Blocked
-- Phase 10: FITB, CP AUC, qualitative ratings, ablation — **BLOCKED** until Polyvore dataset and trained checkpoints are available. No fabricated metrics.
-- Phase 11: Final documentation polish and final delivery report.
+## Blocked (external)
+- Phase 10: FITB/CP-AUC/ablation/qualitative real metrics — blocked by Polyvore download + trained checkpoints. No fabricated metrics.
 
-## Last Checkpoint
-2026-11-29: 21/21 tests passing. Backend smoke check OK; image_url exposed in schema and served via `/wardrobe-images`. Demo script and viva questions added. Pushed to origin/main.
-
-## Blockers
-- Polyvore dataset/images not downloaded (external).
-- No trained categorizer/compatibility checkpoints committed (gitignored).
+## Latest Checkpoint
+2026-11-29: **21/21 tests passing**. Backend smoke check OK; image_url served. All current implementation committed/pushed to `origin/main`.
 
 ## Notes
-- D:\Major untouched; all work under D:\balu\Major-Project.
-- PROJECT_PLAN.md immutable; deviations recorded in DECISIONS.md.
-- CUDA unavailable locally; training targeted for Google Colab.
+- D:\Major untouched. PROJECT_PLAN.md immutable. Deviations in DECISIONS.md.

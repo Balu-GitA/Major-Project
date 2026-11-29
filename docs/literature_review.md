@@ -1,23 +1,24 @@
-# Literature Review
+# Literature Review (Phase 11 draft - verify citations before final submission)
 
-This project positions itself against prior work in fashion recommendation and compatibility modeling. The literature review is a living document; bibliographic details must be verified before making academic claims.
+## Scope
+This review positions the project among fashion compatibility/recommendation systems. Bibliographic details should be verified against original papers before academic submission.
 
-## Related Architectures
+## Key Related Work
+1. **FashionNet (Liu et al., 2016, CVPR)** - Deep fashion attributes/landmarks; strong visual representation but not a personal wardrobe outfit recommender with live context.
+2. **Learning Fashion Compatibility with Bidirectional LSTMs (Han et al., 2017, ACM MM)** - Polyvore outfit compatibility using BiLSTM; introduced widely used Polyvore dataset/protocol.
+3. **POG: Personalized Outfit Generation (Chen et al., 2019, KDD)** - Personalized outfit generation from large catalogs; e-commerce oriented.
+4. **Learning Type-Aware Embeddings for Fashion Compatibility (Vasileva et al., 2018, ECCV)** - Type-aware embedding spaces improve compatibility; catalog/item-pair focus.
+5. **OutfitTransformer / Transformer-based outfit models (recent literature)** - Use attention/transformers for set compatibility; inspires transformer encoder + attention aggregation.
 
-- **FashionNet** — joint prediction of clothing attributes and landmarks; basis for attribute-aware fashion understanding.
-- **POG (Pose-guided Feature Alignment / Pose-aware Graph)** — uses pose and local features for compatibility.
-- **Item-to-Set Metric Learning** — learns a metric between a candidate item and a set (outfit) for Fill-In-The-Blank and compatibility prediction.
-- **History-Aware Transformer** — Transformer-based outfit encoder with attention; inspiration for our bottom-level outfit encoder with learnable cross-attention query.
+## Gap / Motivation
+Most prior systems target e-commerce catalog recommendation or offline compatibility benchmarks. Gap addressed by this project: a **local-first personal wardrobe** app where users upload own items, get automatic categorization, CLIP embeddings, Transformer compatibility scoring, and weather+occasion-aware recommendations constrained to owned items.
 
-## Proposed Differentiation
+## Proposed System Positioning
+- Input: user-owned wardrobe images (not shopping catalog).
+- Representation: fine-tuned CNN category + frozen CLIP ViT-B/32 embedding.
+- Compatibility: Transformer encoder + learnable cross-attention query + MLP+sigmoid.
+- Context: OpenWeatherMap/manual fallback + occasion (Casual/Formal/Party).
+- Output: top-K owned-item outfits with score and explanation.
 
-Unlike the above, this project:
-1. Operates on a user's own uploaded wardrobe photos (not e-commerce catalogs).
-2. Automatically categorizes items via fine-tuned CNN (no manual tagging).
-3. Uses frozen CLIP ViT-B/32 embeddings for style representation.
-4. Combines Transformer compatibility scoring with live weather + occasion context.
-5. Is delivered as a complete local-first web application.
-
-## Research Gap
-
-Limited published work combines all of the above in a single deployable wardrobe system. This project does not claim to have conclusively established the gap without a full literature review; see `docs/literature_review.md` for ongoing positioning.
+## Integrity Note
+This document is a positioning draft. Final submission must verify citations, DOIs, years, and claim scope; do not claim conclusive novelty without full systematic review.
