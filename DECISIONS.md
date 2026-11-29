@@ -6,4 +6,23 @@
 Each entry: Date | Decision | Rationale | Impact
 
 ## Entries
-(none yet — PROJECT_PLAN.md is the baseline; deviations recorded here as they occur)
+
+### 2026-11-29 | Local repo initialized under D:\balu\Major-Project (not D:\Major)
+- **Decision:** Build the fashion project in a new folder `D:\balu\Major-Project`; leave the existing PR-review project in `D:\Major` untouched.
+- **Rationale:** User explicitly directed "only do it under balu dont touch the major folder under d". D:\Major held a different, complete project with a different remote.
+- **Impact:** Fashion project has its own git repo, remote `Balu-GitA/Major-Project`, and identity `iamdineshreddy / madduladineshreddy78@gmail.com`.
+
+### 2026-11-29 | Remote `plan.md` merged via pull (unrelated histories)
+- **Decision:** `git pull origin main --allow-unrelated-histories` before pushing Phase 0.
+- **Rationale:** Remote had 1 pre-existing commit (`plan.md`); push was rejected. Merging preserves both histories (no force push / rewrite).
+- **Impact:** Remote `plan.md` retained in history; local `PROJECT_PLAN.md` is the immutable blueprint.
+
+### 2026-11-29 | Polyvore dataset NOT downloaded (external blocker)
+- **Decision:** Do not claim the Polyvore dataset was downloaded. Provide verified download instructions in `docs/dataset.md`; loader/preprocessing implemented and tested on synthetic fixtures.
+- **Rationale:** Dataset is external (Apache-2.0, xthan/polyvore-dataset), requires user action or Colab; project rules forbid fabricating dataset claims.
+- **Impact:** Training and FITB/CP evaluation remain PENDING until the user downloads data and checkpoints. Exact commands documented.
+
+### 2026-11-29 | Synthetic demo wardrobe of 40 placeholder images
+- **Decision:** Generate 40 clearly-labeled SYNTHETIC placeholder images (8 per category) via `training/generate_demo_wardrobe.py` for pipeline testing.
+- **Rationale:** Need a 30–50 item demo wardrobe to exercise upload→embed→recommend without fabricating real fashion photos or claiming dataset downloads.
+- **Impact:** Images are runtime-only (gitignored), labeled "SYNTHETIC" on the image itself; must be replaced with user-provided photos for a genuine demo.

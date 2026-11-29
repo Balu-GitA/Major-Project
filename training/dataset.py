@@ -1,16 +1,139 @@
 # training/dataset.py
 """Polyvore Outfits dataset loader (Phase 1).
 
-Placeholder. Real implementation downloads/loads the Polyvore dataset,
-verifies usage permissions, and exposes train/val/test splits.
+Loads the official metadata files released with the Maryland Polyvore
+dataset (Han et al., ACM MM'17, Apache-2.0). The dataset is NOT bundled in
+this repository; see docs/dataset.md for verified download instructions.
 """
 
-from typing import List, Dict
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, Iterator, List, Optional
+
+from training.categories import (WEARABLE_CATEGORIES, load_category_names,
+                                 map_category_id)
+
+
+@dataclass
+class OutfitItem:
+    item_id: str          # "<set_id>_<index>"
+    name: str
+    category_id: int
+    mapped_category: str
+    image_path: Optional[str] = None
+
+
+@dataclass
+class Outfit:
+    set_id: str
+    items: List[OutfitItem]
+    split: str
+
+
+@dataclass
+class FitBQuestion:
+    question: List[str]   # item ids (one is blank marker)
+    answers: List[str]    # item ids; first is correct
+    blank_position: int
+
+
+@dataclass
+class CompatibilitySample:
+    label: int            # 1 compatible, 0 incompatible
+    items: List[str]
 
 
 class PolyvoreDataset:
-    def __init__(self, root: str):
-        self.root = root
+    """Loader for the Polyvore metadata directory."""
 
-    def load(self) -> List[Dict]:
-        raise NotImplementedError("Polyvore dataset loading not implemented (Phase 1).")
+    SPLIT_FILES = {
+        "train": "train_no_dup.json",
+        "valid": "valid_no_dup.json",
+        "test": "test_no_dup.json",
+    }
+
+    def __init__(self, root: str | Path, image_root: Optional[str | Path] = None):
+        self.root = Path(root)
+        self.image_root = Path(image_root) if image_root else self.root / "images"
+        self._category_names: Optional[Dict[int, str]] = None
+
+    def _require(self, filename: str) -> Path:
+        path = self.root / filename
+        if not path.exists():
+            raise FileNotFoundError(
+                f"Dataset file '{path}' not found. See docs/dataset.md for "
+                "download instructions."
+            )
+        return path
+
+    @property
+    def category_names(self) -> Dict[int, str]:
+        if self._category_names is None:
+            self._category_names = load_category_names(self.root / "category_id.txt")
+        return self._category_names
+
+    def load_split(self, split: str) -> List[Outfit]:
+        """Load one of train/valid/test (non-disjoint outfit splits)."""
+        if split not in self.SPLIT_FILES:
+            raise ValueError(f"Unknown split '{split}'. Choose from {list(self.SPLIT_FILES)}")
+        data = json.loads(self._require(self.SPLIT_FILES[split]).read_text(encoding="utf-8"))
+        outfits: List[Outfit] = []
+        for raw in data:
+            set_id = str(raw.get("set_id", ""))
+            items: List[OutfitItem] = []
+            for it in raw.get("items", []):
+                cid = int(it.get("categoryid", 0) or 0)
+                mapped = map_category_id(cid, self.category_names)
+                if mapped == "Skip":
+                    continue
+                idx = it.get("index", "")
+                item_id = f"{set_id}_{idx}"
+                img = Path(str(it.get("image", ""))).name
+                candidate = self.image_root / img
+                items.append(
+                    OutfitItem(
+                        item_id=item_id,
+                        name=str(it.get("name", "")),
+                        category_id=cid,
+                        mapped_category=mapped,
+                        image_path=str(candidate) if candidate.exists() else None,
+                    )
+                )
+            if items:
+                outfits.append(Outfit(set_id=set_id, items=items, split=split))
+        return outfits
+
+    def load_all_splits(self) -> Dict[str, List[Outfit]]:
+        return {split: self.load_split(split) for split in self.SPLIT_FILES}
+
+    def load_fitb(self) -> List[FitBQuestion]:
+        data = json.loads(self._require("fill_in_the_blank_test.json").read_text(encoding="utf-8"))
+        return [
+            FitBQuestion(
+                question=list(q.get("question", [])),
+                answers=list(q.get("answers", [])),
+                blank_position=int(q.get("blank_position", 0)),
+            )
+            for q in data
+        ]
+
+    def load_cp(self) -> List[CompatibilitySample]:
+        samples: List[CompatibilitySample] = []
+        for line in self._require("fashion-compatibility-prediction.txt").read_text(
+            encoding="utf-8"
+        ).splitlines():
+            parts = line.strip().split()
+            if len(parts) < 2:
+                continue
+            try:
+                label = int(parts[0])
+            except ValueError:
+                continue
+            samples.append(CompatibilitySample(label=label, items=parts[1:]))
+        return samples
+
+    def item_ids(self, split: str) -> Iterator[str]:
+        for outfit in self.load_split(split):
+            for item in outfit.items:
+                yield item.item_id

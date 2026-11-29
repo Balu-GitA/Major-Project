@@ -1,29 +1,25 @@
 # TASKS.md
 
 ## Phase 0 — Project Setup (COMPLETE)
-- [x] Inspect workspace (done: D:\balu\Major-Project created)
-- [x] Create and freeze PROJECT_PLAN.md (done)
-- [x] Initialize project structure (done)
-- [x] Configure Python virtual environment (done)
-- [x] Install necessary dependencies (done: backend + frontend)
-- [x] Configure Git (identity + remote) (done locally)
-- [x] Create environment variable template (.env.example) (done)
-- [x] Create Windows setup/start/stop scripts (done)
-- [x] Verify development environment (Python, deps, torch availability) (done)
-- [x] Commit Phase 0
+- [x] Inspect workspace, create plan, structure, venv, deps, git, scripts, env template
+- [x] Verify environment (Python 3.15.2, torch 2.15.0+cpu, streamlit 1.67.0)
+- [x] Commit Phase 0 & push
 
-## Phase 1 — Dataset Preparation
-- [ ] Verify Polyvore dataset availability / download instructions
-- [ ] Prepare dataset structure, splits, positive/negative samples
-- [ ] Prepare demo wardrobe 30–50 images
+## Phase 1 — Dataset Preparation (COMPLETE — dataset download pending externally)
+- [x] Verify Polyvore dataset availability / download instructions (docs/dataset.md, verified sources)
+- [x] Implement dataset loader (training/dataset.py) with documented JSON formats
+- [x] Category mapping (training/categories.py)
+- [x] Preprocessing: cleaning, splits, leakage check, positive/negative samples (training/preprocess.py)
+- [x] Synthetic demo wardrobe of 40 images (training/generate_demo_wardrobe.py)
+- [x] Tests: 16/16 passing incl. end-to-end synthetic preprocessing
 - [ ] Commit Phase 1
 
 ## Phase 2 — Backend Foundation
 - [x] FastAPI app + SQLite DB schema
 - [x] Wardrobe CRUD routes
 - [x] Image validation, duplicate handling, error responses
-- [x] Test backend APIs independently (10/10 tests pass)
-- [ ] Commit Phase 2 (code written; committing with Phase 0 baseline)
+- [x] Test backend APIs independently (passing)
+- [ ] Commit Phase 2
 
 ## Phase 3 — Frontend Foundation
 - [ ] Streamlit app + API client

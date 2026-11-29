@@ -6,16 +6,19 @@
 Phase | Test | Result | Date | Notes
 
 ## Entries
-Phase 0 | tests/ (10 tests) | PASS | 2026-11-29 | test_api (4), test_database (2), test_models (3), test_recommendations (1) — all passed
+Phase 0 | tests/ (10 tests) | PASS | 2026-11-29 | api(4), database(2), models(3), recommendations(1)
+Phase 1 | tests/test_dataset.py (6 tests) | PASS | 2026-11-29 | category mapping, cleaning, leakage detection, negatives, missing-file guard, end-to-end synthetic preprocessing
+Phase 1 | training/generate_demo_wardrobe.py | PASS | 2026-11-29 | Generated 40 SYNTHETIC placeholder images (runtime, gitignored)
 
 ## Summary
-- Automated tests: 10/10 passing (Phase 0 baseline)
-- Backend API tests: passing (health, upload validation, list, 404)
-- Database tests: passing (CRUD, category filter)
-- Model tests: passing (placeholder stubs behave as expected)
+- Automated tests: 16/16 passing
+- Backend API tests: passing
+- Database tests: passing
+- Model tests: passing (placeholders)
 - Recommendation tests: passing (placeholder returns empty)
-- Evaluation (FITB, CP AUC, qualitative, ablation): pending (Phases 6 & 10)
+- Dataset/preprocessing tests: passing (incl. end-to-end synthetic fixture)
+- Evaluation (FITB, CP AUC, qualitative, ablation): PENDING — requires downloaded Polyvore dataset + trained checkpoints (external blocker, see DECISIONS.md)
 
 ## Known limitations
 - torch is CPU-only (no CUDA detected locally); training targeted for Google Colab
-- httpx Starlette deprecation warning (non-blocking)
+- Real Polyvore images not present; demo wardrobe images are synthetic placeholders
