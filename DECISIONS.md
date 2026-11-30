@@ -36,3 +36,24 @@ Each entry: Date | Decision | Rationale | Impact
 - **Decision:** Recommendation engine returns a heuristic score (occasion-weighted) when Transformer checkpoint or embeddings are unavailable, and labels `score_source` as `heuristic`.
 - **Rationale:** The app must remain functional for demo without trained checkpoints; but it must not fabricate "trained model" scores.
 - **Impact:** Responses include `model_loaded`/`model_error`. Real Transformer scoring is used only when checkpoint+embeddings are present. This is documented as a temporary fallback, not a final evaluation result.
+
+### 2026-11-30 | Filename aliases accepted for FITB and compatibility files
+- **Decision:** `PolyvoreDataset` accepts both actual archive names (`fill_in_blank_test.json`, `fashion_compatibility_prediction.txt`) and README names (`fill_in_the_blank_test.json`, `fashion-compatibility-prediction.txt`).
+- **Rationale:** The downloaded `polyvore.tar.gz` uses different filenames from the repository README; treating either as valid avoids false failures without modifying the dataset.
+- **Impact:** Validation and training scripts work with the real downloaded archive; `docs/dataset.md` documents both names.
+
+### 2026-11-30 | FITB blank_position interpreted as 1-based original-outfit index
+- **Decision:** Validation accepts `1 <= blank_position <= len(question)+1`, not `0-based` into the question list.
+- **Rationale:** Dataset sample analysis showed all 530 apparent out-of-range cases are exactly `len(question)+1`, i.e. the blank is the final item of the original outfit.
+- **Impact:** 0 malformed FITB records reported; no dataset records were altered.
+
+### 2026-11-30 | Image validation explicitly SKIPPED (no `images/` directory)
+- **Decision:** Do not report missing/corrupt image counts. `training/validate_dataset.py` records `SKIPPED_NO_IMAGE_ROOT` when `datasets/polyvore/images/` is absent; `--require-images --strict` intentionally fails.
+- **Rationale:** Kaggle images require account/auth and were not downloaded. Fabricating counts or claiming validation would be dishonest.
+- **Impact:** Phase 1 is complete against the plan criteria (download instructions, splits, samples, 30–50 demo images), but image-level validation and Phase 10 metrics remain blocked.
+
+### 2026-11-30 | Colab notebooks tracked as deliverables
+- **Decision:** Removed the ignore rule for `training/notebooks/*.ipynb`; added three runnable notebooks and a README.
+- **Rationale:** `PROJECT_PLAN.md` §13 requires `training/notebooks/` Colab notebooks for offline training.
+- **Impact:** Notebooks are committed; `.pt` checkpoints and dataset images remain gitignored.
+

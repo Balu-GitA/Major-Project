@@ -14,16 +14,18 @@ Date: 2026-11-29
 - **Phase 6**: Transformer compatibility model (projection + category embeddings + Transformer encoder + learnable cross-attention query + MLP+sigmoid), checkpoint inference loader; training script.
 - **Phase 7**: Context-aware recommendation engine - owned wardrobe only, bounded candidates, OpenWeatherMap/manual fallback (no fabricated live weather), occasion filter, top-K, dedupe, explanations, feedback persistence. Labeled heuristic fallback when checkpoint/embeddings unavailable.
 - **Phase 8-9**: Streamlit recommendation UI, backend static image serving (`/wardrobe-images`), smoke checks, setup/start/stop scripts, deployment/user docs.
-- **Phase 10**: Evaluation scripts present (`evaluation/evaluate_fitb.py`, `evaluate_cp_auc.py`, `ablation_study.py`) as **runnable PENDING reporters**; real metrics blocked by missing Polyvore dataset and trained checkpoints. No fabricated metrics.
-- **Phase 11**: Docs updated - README, architecture, API, dataset, training, deployment, user manual, literature review, demo script, viva questions, test report.
+- **Phase 1**: Polyvore metadata/splits downloaded and validated; loader aliases fixed; leakage/category/FITB/CP checks pass; preprocessing writes train/val compatibility records with category maps; 40 synthetic demo images.
+- **Phase 10**: Evaluation scripts present (`evaluation/evaluate_fitb.py`, `evaluate_cp_auc.py`, `ablation_study.py`) as **runnable PENDING reporters**; real metrics blocked by missing Kaggle images and trained checkpoints. No fabricated metrics.
+- **Phase 11**: Docs updated - README, architecture, API, dataset, training, deployment, user manual, literature review, demo script, viva questions, test report. Colab training notebooks added under `training/notebooks/`.
 
 ## Actual verification
-- Automated tests: **21 passed, 3 warnings** (`.\.venv\Scripts\python.exe -m pytest tests/ -q`, 2026-11-29).
+- Automated tests: **23 passed, 3 warnings** (`.\.venv\Scripts\python.exe -m pytest tests/ -q`, 2026-11-30).
+- Metadata validation: **METADATA_ONLY** (0 errors); strict image validation correctly fails because `datasets/polyvore/images/` is absent.
 - Smoke: `GET /health` OK; upload/list returns `image_url`; evaluation scripts return PENDING JSON with blockers.
 
 ## Blockers / pending (external/user action)
-1. **Polyvore dataset not downloaded**. Download per `docs/dataset.md`; do not commit dataset.
-2. **No trained checkpoints** in `backend/checkpoints/` (gitignored). Train categorizer/compatibility (Colab recommended) and place checkpoints before claiming model-based evaluation.
+1. **Kaggle Polyvore images not downloaded** (account/auth required). Metadata is present; place images in `datasets/polyvore/images/` to enable image validation/training.
+2. **No trained checkpoints** in `backend/checkpoints/` (gitignored). Train with the Colab notebooks and place checkpoints before claiming model-based evaluation.
 3. **Phase 10 real results pending**: FITB, CP-AUC, ablation, qualitative ratings. Record actual outputs in `TEST_REPORT.md` and `evaluation/results/` when run.
 
 ## How to run

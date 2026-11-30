@@ -52,6 +52,10 @@ class PolyvoreDataset:
         "valid": "valid_no_dup.json",
         "test": "test_no_dup.json",
     }
+    # The official repo README uses these names, but polyvore.tar.gz actually
+    # ships the underscore variants below. Accept both to avoid false failures.
+    FITB_FILES = ("fill_in_blank_test.json", "fill_in_the_blank_test.json")
+    CP_FILES = ("fashion_compatibility_prediction.txt", "fashion-compatibility-prediction.txt")
 
     def __init__(self, root: str | Path, image_root: Optional[str | Path] = None):
         self.root = Path(root)
@@ -66,6 +70,17 @@ class PolyvoreDataset:
                 "download instructions."
             )
         return path
+
+    def _require_any(self, filenames: tuple[str, ...]) -> Path:
+        for filename in filenames:
+            path = self.root / filename
+            if path.exists():
+                return path
+        joined = " or ".join(str(self.root / name) for name in filenames)
+        raise FileNotFoundError(
+            f"Dataset file not found: {joined}. See docs/dataset.md for "
+            "download instructions."
+        )
 
     @property
     def category_names(self) -> Dict[int, str]:
@@ -108,7 +123,8 @@ class PolyvoreDataset:
         return {split: self.load_split(split) for split in self.SPLIT_FILES}
 
     def load_fitb(self) -> List[FitBQuestion]:
-        data = json.loads(self._require("fill_in_the_blank_test.json").read_text(encoding="utf-8"))
+        path = self._require_any(self.FITB_FILES)
+        data = json.loads(path.read_text(encoding="utf-8"))
         return [
             FitBQuestion(
                 question=list(q.get("question", [])),
@@ -120,7 +136,7 @@ class PolyvoreDataset:
 
     def load_cp(self) -> List[CompatibilitySample]:
         samples: List[CompatibilitySample] = []
-        for line in self._require("fashion-compatibility-prediction.txt").read_text(
+        for line in self._require_any(self.CP_FILES).read_text(
             encoding="utf-8"
         ).splitlines():
             parts = line.strip().split()

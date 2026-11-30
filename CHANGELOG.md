@@ -33,3 +33,22 @@
 - **21 passed, 3 warnings** (`pytest tests/ -q`, 2026-11-29)
 - Smoke checks: health OK, upload returns `image_url`, evaluation scripts return PENDING with blockers
 - Phase 10 real metrics remain BLOCKED pending Polyvore dataset + trained checkpoints
+
+## [0.6.0] — 2026-11-30 — Phase 1 Completion + Colab Notebooks
+### Added
+- `training/validate_dataset.py`: metadata/split/category/FITB/CP validation and optional image integrity checks (SKIPPED when images absent)
+- `tests/test_dataset_validation.py`: filename-alias and metadata-validation tests (total now 23)
+- Three Colab training notebooks under `training/notebooks/` (categorizer, CLIP embeddings, compatibility) + notebook README; notebooks are now tracked
+- `compatibility_val.jsonl` output with per-item category maps in `training/preprocess.py`
+
+### Fixed
+- Loader accepts actual downloaded filenames `fill_in_blank_test.json` / `fashion_compatibility_prediction.txt` as well as README aliases
+- FITB `blank_position` validated as 1-based in the original outfit (range `1..len(question)+1`)
+- `training_guide.md` uses runnable module commands (`-m training.preprocess`, `-m training.validate_dataset`)
+
+### Verified
+- **23 passed, 3 warnings** (`pytest tests/ -q`, 2026-11-30)
+- Metadata validation: METADATA_ONLY, 0 errors, 0 leakage, all category IDs resolved
+- Strict image validation correctly FAILS with missing `datasets/polyvore/images/`
+- Preprocessing produced 34,112 train / 2,782 val compatibility records
+- Phase 1 marked COMPLETE; Phase 10 real metrics still BLOCKED pending Kaggle images + checkpoints

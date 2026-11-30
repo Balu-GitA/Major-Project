@@ -36,7 +36,7 @@ backend/data/*.sqlite3
 *.onnx
 
 # --- Notebooks -------------------------------------------------------------
-training/notebooks/*.ipynb
+# Colab training notebooks are tracked deliverables; only checkpoint junk is ignored.
 .ipynb_checkpoints/
 
 # --- Evaluation results (generated locally) --------------------------------

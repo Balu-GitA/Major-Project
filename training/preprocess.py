@@ -134,7 +134,25 @@ def prepare(dataset: PolyvoreDataset, output_dir: Path = OUTPUT_DIR) -> Dict[str
     cleaned = {name: clean_outfits(items)[0] for name, items in splits.items()}
 
     train = cleaned["train"]
+    valid = cleaned["valid"]
     negatives = generate_negative_samples(train)
+    valid_negatives = generate_negative_samples(valid)
+
+    item_categories = {
+        item.item_id: item.mapped_category
+        for items in cleaned.values()
+        for outfit in items
+        for item in outfit.items
+    }
+
+    def compat_record(label: int, item_ids: List[str]) -> dict:
+        return {
+            "label": label,
+            "items": item_ids,
+            "categories": {
+                item_id: item_categories.get(item_id, "Other") for item_id in item_ids
+            },
+        }
 
     summary = {}
     summary["outfits_train"] = write_jsonl(
@@ -158,8 +176,15 @@ def prepare(dataset: PolyvoreDataset, output_dir: Path = OUTPUT_DIR) -> Dict[str
     summary["compatibility_train"] = write_jsonl(
         output_dir / "compatibility_train.jsonl",
         (
-            [{"label": 1, "items": [i.item_id for i in o.items]} for o in train]
-            + [{"label": 0, "items": neg} for neg, _ in negatives]
+            [compat_record(1, [i.item_id for i in o.items]) for o in train]
+            + [compat_record(0, neg) for neg, _ in negatives]
+        ),
+    )
+    summary["compatibility_val"] = write_jsonl(
+        output_dir / "compatibility_val.jsonl",
+        (
+            [compat_record(1, [i.item_id for i in o.items]) for o in valid]
+            + [compat_record(0, neg) for neg, _ in valid_negatives]
         ),
     )
     summary["item_distribution"] = item_distribution(train)

@@ -107,4 +107,10 @@ def test_prepare_end_to_end_with_synthetic_fixture(tmp_path):
     assert summary["outfits_valid"] == 1
     assert summary["outfits_test"] == 1
     assert summary["compatibility_train"] >= 1
+    assert summary["compatibility_val"] >= 1
     assert (output / "outfits_train.jsonl").exists()
+    assert (output / "compatibility_val.jsonl").exists()
+
+    first = json.loads((output / "compatibility_train.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert "categories" in first
+    assert set(first["categories"].values()) <= {"Tops", "Bottoms", "Other", "Skip"}

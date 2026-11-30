@@ -6,9 +6,10 @@ Own-wardrobe outfit recommendation web application. Users upload photographs of 
 https://github.com/Balu-GitA/Major-Project
 
 ## Status (honest)
-- Phases 0–9: implemented.
-- Phase 10 (FITB/CP-AUC/ablation/qualitative): **PENDING/BLOCKED** — requires Polyvore dataset + trained checkpoints. No metrics fabricated.
-- Phase 11: documentation in progress/complete for current state.
+- Phases 0–9 and 11: implemented; Phase 1 complete after metadata validation.
+- Polyvore metadata/splits downloaded locally; Kaggle images are **not** downloaded (account/auth required), so image validation is SKIPPED.
+- Phase 10 (FITB/CP-AUC/ablation/qualitative): **PENDING/BLOCKED** — requires Kaggle images + trained checkpoints. No metrics fabricated.
+- Colab training notebooks are in `training/notebooks/`.
 
 ## Tech Stack
 - Frontend: Streamlit (lightweight; no DL models loaded in frontend)
@@ -54,7 +55,7 @@ Copy-Item .env.example .env  # edit OPENWEATHERMAP_API_KEY if available
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-Current: **21 passed, 3 warnings** (2026-11-29).
+Current: **23 passed, 3 warnings** (2026-11-30).
 
 ## AI/Model Notes
 - **Categorizer**: uses fine-tuned ResNet18/MobileNetV2 checkpoint only. If checkpoint missing, API returns no auto-category prediction; user can set/correct manually.
@@ -62,8 +63,15 @@ Current: **21 passed, 3 warnings** (2026-11-29).
 - **Compatibility**: Transformer + learnable cross-attention + MLP+sigmoid. If checkpoint/embeddings unavailable, recommendation service uses a clearly labeled **heuristic fallback** (`score_source=heuristic`, `model_loaded=false`).
 
 ## Training (offline; not during API requests)
-See `docs/training_guide.md` and `training/`.
+See `docs/training_guide.md`, `training/notebooks/README.md`, and `training/`.
 ```powershell
+# Validate downloaded metadata (and images once present)
+.\.venv\Scripts\python.exe -m training.validate_dataset --root datasets/polyvore
+.\.venv\Scripts\python.exe -m training.validate_dataset --root datasets/polyvore --require-images --strict
+
+# Prepare compatibility train/val samples
+.\.venv\Scripts\python.exe -m training.preprocess --root datasets/polyvore --output datasets/processed
+
 # Categorizer (ImageFolder: train/val with Tops Bottoms Shoes Outerwear Accessories)
 .\.venv\Scripts\python.exe training/train_categorizer.py --data-root <path> --output backend/checkpoints/categorizer.pt
 
@@ -86,6 +94,7 @@ See `docs/dataset.md`. Do not fabricate results.
 - `PROJECT_PLAN.md` (immutable blueprint)
 - `PROGRESS.md`, `TASKS.md`, `CHANGELOG.md`, `DECISIONS.md`, `TEST_REPORT.md`
 - `docs/architecture.md`, `docs/api_documentation.md`, `docs/dataset.md`, `docs/training_guide.md`, `docs/deployment_guide.md`, `docs/user_manual.md`, `docs/literature_review.md`, `docs/demo_script.md`, `docs/viva_questions.md`
+- Colab notebooks: `training/notebooks/01_cnn_categorizer_training.ipynb`, `02_clip_embeddings_extraction.ipynb`, `03_transformer_compatibility_training.ipynb`
 
 ## Security/Privacy
 - No secrets committed (`.env` gitignored; `.env.example` placeholders only).

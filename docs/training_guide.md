@@ -11,17 +11,24 @@
 For GPU training, use a CUDA-enabled PyTorch build in Colab/local.
 
 ## 1. Dataset (Polyvore)
-See `docs/dataset.md`. Download is external/user-performed. Expected metadata files:
+See `docs/dataset.md`. Metadata is downloaded locally; images are external/user-performed. Expected metadata files:
 - `train_no_dup.json`, `valid_no_dup.json`, `test_no_dup.json`
-- `fill_in_the_blank_test.json`
-- `fashion-compatibility-prediction.txt`
+- `fill_in_blank_test.json` (loader also accepts README name `fill_in_the_blank_test.json`)
+- `fashion_compatibility_prediction.txt` (loader also accepts README name `fashion-compatibility-prediction.txt`)
 - `category_id.txt`
-- images (Kaggle archive)
+- images (Kaggle archive) under `datasets/polyvore/images/`
 
-Preprocess:
+Validate metadata (and images if present):
 ```powershell
-.\.venv\Scripts\python.exe training/preprocess.py --root datasets/polyvore --output datasets/processed
+.\.venv\Scripts\python.exe -m training.validate_dataset --root datasets/polyvore
+.\.venv\Scripts\python.exe -m training.validate_dataset --root datasets/polyvore --require-images --strict
 ```
+
+Preprocess (run as a module so package imports resolve):
+```powershell
+.\.venv\Scripts\python.exe -m training.preprocess --root datasets/polyvore --output datasets/processed
+```
+This writes `compatibility_train.jsonl` and `compatibility_val.jsonl` with category maps.
 
 ## 2. CNN Categorizer (ResNet18/MobileNetV2)
 Data layout:
