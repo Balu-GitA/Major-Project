@@ -25,76 +25,27 @@ import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
-from urllib.parse import parse_qs, urlparse
+from typing import Dict, List, Optional, Tuple
 
 from PIL import Image
 
 from training.categories import WEARABLE_CATEGORIES, load_category_names, map_category_id
 from training.dataset import PolyvoreDataset
+from training.image_paths import (build_stem_index, find_image,
+                                  image_candidates, tid_from_url)
 
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+# Backwards-compatible local aliases used below.
+_image_candidates = image_candidates
+_build_stem_index = build_stem_index
+_find_image = find_image
+_tid_from_url = tid_from_url
 
 
 def _set_of(item_id: str) -> str:
     return item_id.rsplit("_", 1)[0] if "_" in item_id else item_id
 
 
-def _tid_from_url(url: str) -> Optional[str]:
-    try:
-        values = parse_qs(urlparse(url).query).get("tid")
-        return values[0] if values else None
-    except Exception:  # noqa: BLE001 - malformed URL should not abort validation
-        return None
-
-
-def _image_candidates(
-    image_root: Path, item_id: str, image_url: str, set_id: str, index: object
-) -> List[Path]:
-    tid = _tid_from_url(image_url)
-    names = [f"{item_id}.jpg", f"{item_id}.jpeg", f"{item_id}.png"]
-    if tid:
-        names.extend([f"{tid}.jpg", f"{tid}.jpeg", f"{tid}.png"])
-    if index not in (None, ""):
-        names.extend([f"{index}.jpg", f"{index}.jpeg", f"{index}.png"])
-
-    candidates: List[Path] = []
-    for name in names:
-        candidates.append(image_root / name)
-        candidates.append(image_root / set_id / name)
-    # de-duplicate while preserving order
-    seen = set()
-    unique = []
-    for path in candidates:
-        key = str(path)
-        if key not in seen:
-            seen.add(key)
-            unique.append(path)
-    return unique
-
-
-def _build_stem_index(image_root: Path) -> Dict[str, List[Path]]:
-    index: Dict[str, List[Path]] = {}
-    if not image_root.exists():
-        return index
-    for path in image_root.rglob("*"):
-        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES:
-            index.setdefault(path.stem, []).append(path)
-    return index
-
-
-def _find_image(
-    candidates: Iterable[Path], stem_index: Dict[str, List[Path]], keys: Iterable[str]
-) -> Optional[Path]:
-    for path in candidates:
-        if path.exists():
-            return path
-    for key in keys:
-        for path in stem_index.get(key, []):
-            if path.exists():
-                return path
-    return None
-
+# Image path helpers are imported from training.image_paths above.
 
 def _verify_image(path: Path) -> Optional[str]:
     try:

@@ -53,14 +53,18 @@
 - [x] Phone-over-Wi-Fi documented (no firewall changes without approval)
 - [x] Commit/push
 
-## Phase 10 — Evaluation and Testing (BLOCKED externally)
-- [ ] Kaggle Polyvore images downloaded into `datasets/polyvore/images/`
+## Phase 10 — Evaluation and Testing (BLOCKED — awaiting replacement dataset)
+- [x] CUDA GPU environment configured and verified for CNN/CLIP/Transformer
+- [x] Real FITB and CP-AUC evaluation scripts implemented
+- [x] Generic stem/category-folder image resolution so a replacement dataset can be used without code changes
+- [ ] Replacement image dataset supplied by the user and validated
 - [ ] Trained categorizer/compatibility checkpoints placed in `backend/checkpoints/`
+- [ ] CLIP embeddings extracted for available items
 - [ ] FITB accuracy (real run)
-- [ ] CP AUC
-- [ ] Qualitative ratings
-- [ ] Ablation study
-- [x] TEST_REPORT.md documents actual automated tests, dataset validation, and pending evaluation/blockers
+- [ ] CP AUC (real run)
+- [ ] Qualitative ratings (requires real user session)
+- [ ] Ablation study (requires fixed wardrobe fixture)
+- [x] TEST_REPORT.md documents actual automated tests and GPU verification
 - [ ] Commit Phase 10 when real results available
 
 ## Phase 11 — Final Documentation (COMPLETE for current state)

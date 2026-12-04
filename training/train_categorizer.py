@@ -1,21 +1,18 @@
 # training/train_categorizer.py
 """CNN categorizer training pipeline (Phase 4).
 
-Fine-tunes ResNet18 or MobileNetV2 on labeled fashion data (5 categories).
-Designed for Google Colab or a local CUDA machine. Writes a checkpoint that
-`backend/models/categorizer.py` can load for inference.
+Fine-tunes ResNet18 or MobileNetV2 on ImageFolder-style fashion data and
+writes a checkpoint that ``backend/models/categorizer.py`` can load.
 
-Usage (Colab/local):
-    python training/train_categorizer.py --data-root datasets/categorizer --output backend/checkpoints/categorizer.pt
+Designed for offline local CUDA or Colab. Defaults are conservative for a
+4 GB VRAM GPU: small batches, AMP, gradient accumulation, limited workers,
+periodic latest checkpoints, and explicit resume. No model is trained during
+API requests and no metrics are fabricated.
 
-Expected data layout (ImageFolder-style):
-    data-root/
-      train/
-        Tops/ ... Bottoms/ ... Shoes/ ... Outerwear/ ... Accessories/
-      val/
-        Tops/ ...
-
-No model is trained during API requests. No metrics are fabricated here.
+Usage:
+    python training/train_categorizer.py \
+        --data-root datasets/categorizer \
+        --output backend/checkpoints/categorizer.pt
 """
 
 from __future__ import annotations
@@ -23,12 +20,16 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import sys
+from contextlib import nullcontext
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import torch
 from torch import nn
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, models, transforms
 
 CATEGORIES = ["Tops", "Bottoms", "Shoes", "Outerwear", "Accessories"]
@@ -56,36 +57,99 @@ def build_model(backbone: str, num_classes: int) -> nn.Module:
     return model
 
 
-def evaluate(model, loader, device):
+def make_scaler(enabled: bool):
+    """Create a GradScaler across PyTorch versions."""
+    try:
+        return torch.amp.GradScaler("cuda", enabled=enabled)
+    except TypeError:  # pragma: no cover - older torch API
+        return torch.amp.GradScaler(enabled=enabled)
+
+
+def amp_context(enabled: bool):
+    if not enabled:
+        return nullcontext()
+    return torch.autocast(device_type="cuda", dtype=torch.float16, enabled=True)
+
+
+def cpu_state(model: nn.Module) -> dict:
+    return {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+
+
+def save_checkpoint(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    torch.save(payload, tmp)
+    tmp.replace(path)
+
+
+def limit_dataset(dataset, max_per_class: int, max_total: int, seed: int):
+    """Return a deterministic per-class/total subset of an ImageFolder."""
+    if max_per_class <= 0 and max_total <= 0:
+        return dataset
+    rng = random.Random(seed)
+    by_class: dict[int, list[int]] = {}
+    for idx, target in enumerate(dataset.targets):
+        by_class.setdefault(int(target), []).append(idx)
+    chosen: list[int] = []
+    for indices in by_class.values():
+        rng.shuffle(indices)
+        chosen.extend(indices[:max_per_class] if max_per_class > 0 else indices)
+    rng.shuffle(chosen)
+    if max_total > 0:
+        chosen = chosen[:max_total]
+    return Subset(dataset, chosen)
+
+
+def evaluate(model, loader, device, use_amp: bool):
     model.eval()
     correct = total = 0
     loss_sum = 0.0
     criterion = nn.CrossEntropyLoss()
-    with torch.no_grad():
+    with torch.inference_mode():
         for x, y in loader:
-            x, y = x.to(device), y.to(device)
-            logits = model(x)
-            loss_sum += criterion(logits, y).item() * x.size(0)
-            pred = logits.argmax(1)
-            correct += (pred == y).sum().item()
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            with amp_context(use_amp):
+                logits = model(x)
+                loss = criterion(logits.float(), y)
+            loss_sum += loss.item() * x.size(0)
+            correct += (logits.argmax(1) == y).sum().item()
             total += x.size(0)
-    return (loss_sum / max(total, 1)), (correct / max(total, 1))
+    return loss_sum / max(total, 1), correct / max(total, 1)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Train the CNN wardrobe categorizer")
     parser.add_argument("--data-root", required=True, help="ImageFolder root with train/ and val/")
     parser.add_argument("--output", default="backend/checkpoints/categorizer.pt")
     parser.add_argument("--backbone", choices=["resnet18", "mobilenet_v2"], default="resnet18")
     parser.add_argument("--epochs", type=int, default=10)
-    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--batch-size", type=int, default=8, help="Small default for 4 GB VRAM")
+    parser.add_argument("--accum-steps", type=int, default=2, help="Gradient accumulation steps")
     parser.add_argument("--lr", type=float, default=1e-3)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--num-workers", type=int, default=0 if sys.platform == "win32" else 2, help="Windows defaults to 0 to avoid spawn worker failures")
+    parser.add_argument("--no-pin-memory", action="store_true")
+    parser.add_argument("--max-per-class", type=int, default=0, help="0 = no per-class cap")
+    parser.add_argument("--max-train-samples", type=int, default=0)
+    parser.add_argument("--max-val-samples", type=int, default=0)
+    parser.add_argument("--resume", default=None, help="Checkpoint to resume (.latest.pt by default)")
+    parser.add_argument("--save-every", type=int, default=1, help="Keep a latest checkpoint every N epochs")
+    amp_group = parser.add_mutually_exclusive_group()
+    amp_group.add_argument("--amp", dest="amp", action="store_true", default=True)
+    amp_group.add_argument("--no-amp", dest="amp", action="store_false")
     args = parser.parse_args()
+
+    if args.batch_size < 1 or args.accum_steps < 1:
+        raise ValueError("--batch-size and --accum-steps must be >= 1")
 
     set_seed(args.seed)
     device = torch.device(args.device)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("--device cuda requested but CUDA is unavailable")
+    use_amp = bool(args.amp and device.type == "cuda")
+    scaler = make_scaler(use_amp)
+
     root = Path(args.data_root)
     train_dir, val_dir = root / "train", root / "val"
     if not train_dir.exists() or not val_dir.exists():
@@ -106,56 +170,128 @@ def main() -> None:
 
     train_ds = datasets.ImageFolder(str(train_dir), transform=tfm_train)
     val_ds = datasets.ImageFolder(str(val_dir), transform=tfm_eval)
-    # Validate categories
     missing = [c for c in CATEGORIES if c not in train_ds.class_to_idx]
     if missing:
         raise ValueError(f"Missing category folders in train/: {missing}")
+    if sorted(train_ds.classes) != sorted(CATEGORIES):
+        raise ValueError(f"train classes {train_ds.classes} do not match {CATEGORIES}")
 
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=2)
-    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=2)
+    train_ds = limit_dataset(train_ds, args.max_per_class, args.max_train_samples, args.seed)
+    val_ds = limit_dataset(val_ds, args.max_per_class, args.max_val_samples, args.seed + 1)
+    loader_kwargs = dict(
+        num_workers=args.num_workers,
+        pin_memory=(device.type == "cuda" and not args.no_pin_memory),
+        persistent_workers=args.num_workers > 0,
+    )
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, **loader_kwargs)
+    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, **loader_kwargs)
 
     model = build_model(args.backbone, len(CATEGORIES)).to(device)
-    # Only train head initially; optionally unfreeze later
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.Adam(params, lr=args.lr)
     criterion = nn.CrossEntropyLoss()
 
-    best_acc = -1.0
-    best_state = None
-    history = []
-    for epoch in range(1, args.epochs + 1):
-        model.train()
-        running = 0.0
-        for x, y in train_loader:
-            x, y = x.to(device), y.to(device)
-            optimizer.zero_grad()
-            logits = model(x)
-            loss = criterion(logits, y)
-            loss.backward()
-            optimizer.step()
-            running += loss.item() * x.size(0)
-        train_loss = running / max(len(train_ds), 1)
-        val_loss, val_acc = evaluate(model, val_loader, device)
-        history.append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss, "val_acc": val_acc})
-        print(f"epoch {epoch}: train_loss={train_loss:.4f} val_loss={val_loss:.4f} val_acc={val_acc:.4f}")
-        if val_acc > best_acc:
-            best_acc = val_acc
-            best_state = {k: v.cpu() for k, v in model.state_dict().items()}
-
     out = Path(args.output)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
+    latest = out.with_name(out.stem + ".latest.pt")
+    start_epoch = 1
+    best_acc = -1.0
+    best_state: Optional[dict] = None
+    history: list[dict] = []
+
+    resume_path = Path(args.resume) if args.resume else (latest if latest.exists() else out)
+    if resume_path.exists():
+        payload = torch.load(resume_path, map_location=device)
+        resumed_backbone = payload.get("backbone", args.backbone)
+        if resumed_backbone != args.backbone:
+            raise ValueError(
+                f"Checkpoint backbone '{resumed_backbone}' does not match --backbone '{args.backbone}'"
+            )
+        model.load_state_dict(payload["model_state_dict"])
+        if "optimizer_state_dict" in payload:
+            optimizer.load_state_dict(payload["optimizer_state_dict"])
+        if "scaler_state_dict" in payload:
+            try:
+                scaler.load_state_dict(payload["scaler_state_dict"])
+            except Exception:  # noqa: BLE001 - state may come from AMP-disabled run
+                pass
+        start_epoch = int(payload.get("epoch", 0)) + 1
+        best_acc = float(payload.get("best_acc", -1.0))
+        best_state = payload.get("best_state")
+        history = list(payload.get("history", []))
+        print(f"Resumed from {resume_path} at epoch {start_epoch}")
+
+    if best_state is None:
+        best_state = cpu_state(model)
+
+    config = {
+        "categories": CATEGORIES,
+        "backbone": args.backbone,
+        "seed": args.seed,
+        "batch_size": args.batch_size,
+        "accum_steps": args.accum_steps,
+        "lr": args.lr,
+        "amp": use_amp,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    for epoch in range(start_epoch, args.epochs + 1):
+        model.train()
+        optimizer.zero_grad(set_to_none=True)
+        running = 0.0
+        seen = 0
+        steps = len(train_loader)
+        for step, (x, y) in enumerate(train_loader, start=1):
+            x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            with amp_context(use_amp):
+                logits = model(x)
+                loss = criterion(logits.float(), y)
+            running += loss.item() * x.size(0)
+            seen += x.size(0)
+            scaler.scale(loss / args.accum_steps).backward()
+            if step % args.accum_steps == 0 or step == steps:
+                scaler.step(optimizer)
+                scaler.update()
+                optimizer.zero_grad(set_to_none=True)
+
+        train_loss = running / max(seen, 1)
+        val_loss, val_acc = evaluate(model, val_loader, device, use_amp)
+        history.append({
+            "epoch": epoch,
+            "train_loss": train_loss,
+            "val_loss": val_loss,
+            "val_acc": val_acc,
+        })
+        print(
+            f"epoch {epoch}/{args.epochs}: train_loss={train_loss:.4f} "
+            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f}"
+        )
+
+        improved = val_acc > best_acc
+        if improved:
+            best_acc = val_acc
+            best_state = cpu_state(model)
+        latest_payload = {
+            "model_state_dict": cpu_state(model),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "scaler_state_dict": scaler.state_dict(),
+            "epoch": epoch,
+            "best_acc": best_acc,
+            "best_state": best_state,
+            "history": history,
+            **config,
+        }
+        if args.save_every > 0 and epoch % args.save_every == 0:
+            save_checkpoint(latest, latest_payload)
+        save_checkpoint(out, {
             "model_state_dict": best_state,
-            "backbone": args.backbone,
-            "categories": CATEGORIES,
             "best_val_acc": best_acc,
             "history": history,
-            "seed": args.seed,
-        },
-        out,
-    )
+            "epoch": epoch,
+            **config,
+        })
+
     print(f"Saved checkpoint to {out} (best_val_acc={best_acc:.4f})")
+    print(f"Latest recovery checkpoint: {latest}")
 
 
 if __name__ == "__main__":

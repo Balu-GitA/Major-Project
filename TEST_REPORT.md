@@ -5,6 +5,8 @@
 |---|---|---:|---|
 | 2026-11-29 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | 21 passed, 3 warnings | Baseline implementation |
 | 2026-11-30 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Added 2 dataset-validation/alias tests; warnings: Starlette TestClient httpx deprecation, torch jit FutureWarning |
+| 2026-12-01 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Re-ran after image-resolution changes; same known deprecation warnings |
+| 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Re-ran after removing Re-PolyVore-specific work; same known deprecation warnings |
 
 ## Test Coverage by Area
 | Area | Tests | Status |
@@ -37,7 +39,7 @@ Command: `.\.venv\Scripts\python.exe -m training.validate_dataset --root dataset
 
 Strict command `.\.venv\Scripts\python.exe -m training.validate_dataset --root datasets/polyvore --require-images --strict` returns **FAILED** with blocker `images directory not found`, as expected.
 
-Preprocessing (`.\.venv\Scripts\python.exe -m training.preprocess --root datasets/polyvore --output datasets/processed`) produced:
+Preprocessing (`.\.venv\Scripts\python.exe -m training.preprocess --root datasets/polyvore --output datasets/processed`) historically produced:
 - `outfits_train.jsonl`: 17,056
 - `outfits_valid.jsonl`: 1,391
 - `outfits_test.jsonl`: 2,861
@@ -45,15 +47,31 @@ Preprocessing (`.\.venv\Scripts\python.exe -m training.preprocess --root dataset
 - `compatibility_val.jsonl`: 2,782
 - Records include per-item category maps for the Transformer trainer.
 
+> Note (2026-12-04): generated `datasets/processed/` artifacts were removed during the Re-PolyVore cleanup; regenerate them from metadata once the replacement image dataset is supplied. These counts are metadata-derived and do not imply images were present.
+
+## Local GPU Environment Verification (actual, 2026-12-01)
+Command: `.\.venv-gpu\Scripts\python.exe training\verify_gpu.py`
+
+| Check | Result |
+|---|---|
+| torch / torchvision | `2.14.1+cu126` / `0.29.1+cu126` (CUDA build 12.6) |
+| CUDA | available; NVIDIA GeForce RTX 3050 Laptop GPU; compute capability 8.6 |
+| Tensor op | PASS (`cuda` matrix multiply + reduction) |
+| CNN forward | PASS (ResNet18, weights=None, output `[2, 1000]`) |
+| CLIP forward | PASS (ViT-B/32, fp16 on CUDA, output `[1, 512]`) |
+| Transformer forward | PASS (`OutfitCompatibilityModel`, output `[2]`, finite) |
+| Overall | **PASSED** |
+
 ## Phase 10 Evaluation - PENDING / BLOCKED (no fabricated metrics)
 | Evaluation | Status | Blocker | Exact next command |
 |---|---|---|---|
-| FITB Accuracy | PENDING | Kaggle images not downloaded (account/auth required); trained compatibility checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_fitb.py --dataset datasets/polyvore --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/fitb.json` |
-| CP AUC | PENDING | Kaggle images/checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_cp_auc.py --dataset datasets/polyvore --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/cp_auc.json` |
+| FITB Accuracy | PENDING | Replacement image dataset not yet supplied; trained compatibility checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_fitb.py --dataset datasets/polyvore --images <image-root> --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/fitb.json` |
+| CP AUC | PENDING | Replacement image dataset/checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_cp_auc.py --dataset datasets/polyvore --images <image-root> --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/cp_auc.json` |
 | Ablation (weather/occasion on/off) | PENDING | Needs fixed wardrobe fixture/DB and reproducible run | `.\.venv\Scripts\python.exe evaluation/ablation_study.py --wardrobe <fixture> --output evaluation/results/ablation.json` |
 | Qualitative user ratings (1-5) | PENDING | Requires real demo users/wardrobe session | Collect ratings via UI; export/record mean, count, stddev in `evaluation/results/qualitative.json` |
 
 ## Limitations
-- torch CPU-only locally (no CUDA detected); training targeted for Colab.
-- No trained categorizer/compatibility checkpoints in repo; recommendations may be `score_source=heuristic`.
-- Polyvore metadata is present, but Kaggle images are not; image integrity and real metrics cannot be reported yet.
+- The original `.venv` remains CPU-only; GPU work uses the separate `.venv-gpu` (CUDA verified).
+- Checkpoints are gitignored runtime artifacts; recommendations use `score_source=heuristic` until trained checkpoints are loaded.
+- No image dataset is currently configured; the Re-PolyVore mirror was removed at the user's request. Image-level validation, preprocessing, embeddings, training and FITB/CP evaluation remain blocked until a replacement dataset is supplied and validated.
+- Ablation and qualitative ratings remain pending until a fixed fixture and real user rating session are available.

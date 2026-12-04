@@ -57,3 +57,13 @@ Each entry: Date | Decision | Rationale | Impact
 - **Rationale:** `PROJECT_PLAN.md` §13 requires `training/notebooks/` Colab notebooks for offline training.
 - **Impact:** Notebooks are committed; `.pt` checkpoints and dataset images remain gitignored.
 
+### 2026-12-01 | Local image-source approval superseded (Re-PolyVore removed)
+- **Decision:** An earlier approval to train from a Re-PolyVore image mirror is **superseded and withdrawn**. At the user's request ("delete the work related to that dataset it is too big i will give you other dataset"), all Re-PolyVore-specific project artifacts were removed. A replacement image dataset will be provided by the user.
+- **Rationale:** The user withdrew approval because the dataset was too large; keeping dataset-specific code and derived artifacts would misrepresent available data.
+- **Impact:** The Re-PolyVore-specific adapter, hard-linked dataset tree, derived available/missing item-ID manifests, validation report, and unverified checkpoints from the cancelled run were deleted. Dataset-agnostic tooling (GPU env, AMP/gradient accumulation/checkpoint recovery, real FITB/CP-AUC scripts, generic stem-based image resolution) was retained. The external source folder remains outside the repo and was not deleted. Image-level validation, preprocessing, embeddings, training and real metrics are PENDING until the replacement dataset is provided.
+
+### 2026-12-01 | Separate CUDA environment and 4 GB VRAM safeguards
+- **Decision:** Keep the existing CPU `.venv` untouched and configure a separate `.venv-gpu` with CUDA-enabled PyTorch from `https://download.pytorch.org/whl/cu126`. `torchaudio` is omitted because no cp315 Windows wheel is published. Training scripts gain AMP, gradient accumulation, small default batches, worker/pinning controls, latest-checkpoint recovery, and explicit resume.
+- **Rationale:** The local RTX 3050 Laptop GPU has 4 GB VRAM and driver 610.91 (compute capability 8.6). A separate environment avoids breaking the already-passing app/test environment; cu126 wheels are available for Python 3.15.
+- **Impact:** GPU scripts live under `scripts/training/`; exact versions and smoke-test results are recorded in `TEST_REPORT.md` after verification. Checkpoints and datasets remain gitignored.
+

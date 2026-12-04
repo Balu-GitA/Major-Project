@@ -129,6 +129,7 @@ def write_jsonl(path: Path, records: Iterable[dict]) -> int:
 
 def prepare(dataset: PolyvoreDataset, output_dir: Path = OUTPUT_DIR) -> Dict[str, int]:
     """Run the full preprocessing pipeline and write JSONL artifacts."""
+    output_dir.mkdir(parents=True, exist_ok=True)
     splits = dataset.load_all_splits()
     check_no_leakage(splits)
     cleaned = {name: clean_outfits(items)[0] for name, items in splits.items()}
@@ -144,6 +145,20 @@ def prepare(dataset: PolyvoreDataset, output_dir: Path = OUTPUT_DIR) -> Dict[str
         for outfit in items
         for item in outfit.items
     }
+    available_ids = sorted({
+        item.item_id
+        for items in cleaned.values()
+        for outfit in items
+        for item in outfit.items
+        if item.image_path
+    })
+    missing_ids = sorted(set(item_categories) - set(available_ids))
+    (output_dir / "available_item_ids.json").write_text(
+        json.dumps(available_ids, indent=2), encoding="utf-8"
+    )
+    (output_dir / "missing_item_ids.json").write_text(
+        json.dumps(missing_ids, indent=2), encoding="utf-8"
+    )
 
     def compat_record(label: int, item_ids: List[str]) -> dict:
         return {
@@ -188,6 +203,8 @@ def prepare(dataset: PolyvoreDataset, output_dir: Path = OUTPUT_DIR) -> Dict[str
         ),
     )
     summary["item_distribution"] = item_distribution(train)
+    summary["images_available"] = len(available_ids)
+    summary["images_missing"] = len(missing_ids)
     return summary
 
 

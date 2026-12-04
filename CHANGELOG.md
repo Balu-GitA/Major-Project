@@ -52,3 +52,34 @@
 - Strict image validation correctly FAILS with missing `datasets/polyvore/images/`
 - Preprocessing produced 34,112 train / 2,782 val compatibility records
 - Phase 1 marked COMPLETE; Phase 10 real metrics still BLOCKED pending Kaggle images + checkpoints
+
+## [0.7.0] — 2026-12-01 — Local GPU Training Pipeline
+### Added
+- Separate `.venv-gpu` with CUDA-enabled torch 2.14.1+cu126 / torchvision 0.29.1+cu126 (original CPU `.venv` preserved)
+- `training/verify_gpu.py`: CUDA, tensor-op, CNN, CLIP fp16 and Transformer forward-pass verification
+- `training/image_paths.py`: shared stem/category-folder image resolution so a replacement dataset works without code changes
+- AMP, gradient accumulation, small batch defaults, worker/pinning controls, checkpoint recovery and resume in CNN + Transformer trainers
+- Batched/resumable/filtered CLIP embedding extraction
+- Real FITB accuracy and CP-AUC evaluation scripts with explicit skips for incomplete items
+- `scripts/training/` PowerShell scripts for the full offline pipeline
+
+### Changed
+- `docs/dataset.md` and `docs/training_guide.md` updated for the GPU environment and real evaluation commands
+- `.gitignore` ignores `.venv-gpu/`
+
+### Verified
+- GPU verification: PASSED for CUDA, tensor op, ResNet18, CLIP ViT-B/32 fp16, and Transformer
+
+## [0.7.1] — 2026-12-04 — Remove Re-PolyVore Dataset Work
+### Removed
+- Re-PolyVore-specific adapter (`training/prepare_repolyvore.py`) and its pipeline script
+- Hard-linked `datasets/categorizer/` tree, derived `available_item_ids.json` / `missing_item_ids.json`, and Re-PolyVore validation report
+- Unverified/partial categorizer checkpoints produced by the cancelled run
+- Re-PolyVore claims from tracking docs, dataset guide, training guide and evaluation docs
+
+### Kept
+- Dataset-agnostic GPU environment, trainers with AMP/gradient accumulation/checkpoint recovery, real FITB/CP-AUC scripts, and generic image-path resolution
+
+### Status
+- Replacement image dataset **PENDING** from the user; preprocessing, embeddings, training and real metrics are blocked until it is supplied and validated.
+- Tests re-run after cleanup (see `TEST_REPORT.md`).

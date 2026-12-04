@@ -13,6 +13,8 @@ from typing import Dict, Iterator, List, Optional
 
 from training.categories import (WEARABLE_CATEGORIES, load_category_names,
                                  map_category_id)
+from training.image_paths import (build_stem_index, find_image,
+                                  image_candidates, tid_from_url)
 
 
 @dataclass
@@ -61,6 +63,25 @@ class PolyvoreDataset:
         self.root = Path(root)
         self.image_root = Path(image_root) if image_root else self.root / "images"
         self._category_names: Optional[Dict[int, str]] = None
+        self._image_index: Optional[Dict[str, List[Path]]] = None
+
+    @property
+    def stem_index(self) -> Dict[str, List[Path]]:
+        """Lazily index the image root by filename stem.
+
+        Supports both the official ``images/<set_id>/<index>.jpg`` layout and
+        category-folder layouts where the filename stem is the metadata item id
+        ``<set_id>_<index>``.
+        """
+        if self._image_index is None:
+            self._image_index = build_stem_index(self.image_root)
+        return self._image_index
+
+    def resolve_image(self, item_id: str, image_url: str, set_id: str, index: object) -> Optional[Path]:
+        """Resolve one item image path from metadata and the configured root."""
+        candidates = image_candidates(self.image_root, item_id, image_url, set_id, str(index))
+        keys = [item_id, tid_from_url(image_url), str(index)]
+        return find_image(candidates, self.stem_index, keys)
 
     def _require(self, filename: str) -> Path:
         path = self.root / filename
@@ -104,15 +125,15 @@ class PolyvoreDataset:
                     continue
                 idx = it.get("index", "")
                 item_id = f"{set_id}_{idx}"
-                img = Path(str(it.get("image", ""))).name
-                candidate = self.image_root / img
+                image_url = str(it.get("image", ""))
+                resolved = self.resolve_image(item_id, image_url, set_id, idx)
                 items.append(
                     OutfitItem(
                         item_id=item_id,
                         name=str(it.get("name", "")),
                         category_id=cid,
                         mapped_category=mapped,
-                        image_path=str(candidate) if candidate.exists() else None,
+                        image_path=str(resolved) if resolved else None,
                     )
                 )
             if items:
