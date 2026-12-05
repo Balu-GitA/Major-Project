@@ -19,8 +19,9 @@ Date: 2026-12-05
 - **Phase 11**: Docs updated — README, architecture, API, dataset, training, deployment, user manual, literature review, demo script, viva questions, test report, evaluation guide.
 
 ## Actual verification (2026-12-05)
-- Automated tests: **41 passed, 4 warnings** (`.\.venv\Scripts\python.exe -m pytest tests/ -q`).
-- CNN categorizer held-out (3,839 items, backend inference path): **98.41% accuracy**, macro F1 **0.893**, weighted F1 **0.984**, **0** item-id and **0** exact image-hash overlap with train/val. Outerwear is the weak class (F1 0.52, 26 samples).
+- Automated tests: **48 passed, 4 warnings** (`.\.venv\Scripts\python.exe -m pytest -q`).
+- CNN categorizer held-out (3,839 items, class-weighted + strong-aug checkpoint selected on validation `val_macro_f1=0.9188`): **97.99% accuracy**, macro F1 **0.8881**, weighted F1 **0.9801**, Outerwear recall **0.5385** (up from 0.4615), **0** item-id and **0** exact image-hash overlap with train/val. Previous unweighted checkpoint (`98.41%`) preserved at `categorizer.backup_prev.pt`.
+- Extended context evaluation (36 runs): `0` weather violations, `0` occasion violations (down from 16), `100%` season match rate.
 - Compatibility (weak-supervision pseudo-outfits): held-out **ROC AUC 0.833 / accuracy 76.1%**, above random 0.486, rule 0.466, CLIP cosine 0.565, logistic regression 0.685. Matched 8k ablation: MLP 0.641, transformer no-cross 0.515, legacy cross 0.501, improved cross 0.800.
 - Split leakage audit: **0** image groups span splits (was 259 groups / 591 items; 64 test images had matched training images).
 - Backend end-to-end: `/health` OK; uploads store CLIP embeddings; owned-wardrobe-only recommendations with `score_source=transformer+context`; weather/occasion conditioning (Casual/Clear/22C and Formal/Rain/3C); 12/12 auto-categorization on fresh test images.

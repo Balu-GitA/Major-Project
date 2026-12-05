@@ -10,6 +10,7 @@
 | 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **30 passed, 3 warnings** | Added 7 catalog tests (mapping, split determinism, pseudo-outfit composition/negatives); same known warnings |
 | 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **41 passed, 4 warnings** | Added compatibility architecture/padding/checkpoint tests and 4 split-dedupe tests; extra warning: PyTorch nested-tensor prototype notice |
 | 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest -q` | **46 passed, 4 warnings** | Added 5 Phase D app-quality tests (`tests/test_app_quality.py`: CRUD, weather fallback, heuristic vs transformer labels, owned-only, path traversal, frontend compile) |
+| 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest -q` | **48 passed, 4 warnings** | Added occasion constraint/graceful-fallback test and user feedback analyzer pipeline test |
 
 ## Test Coverage by Area
 | Area | Tests | Status |
@@ -199,6 +200,14 @@ Command:
 3 independent disjoint 20-item held-out fixtures (60 distinct test items) × 3 occasions (`Casual`, `Formal`, `Party`) × 4 weather conditions (`hot`, `clear`, `rainy`, `cold`) = 36 runs (`evaluation/results/extended_context_eval.json`):
 - **Weather rules:** `0` weather violations; `100%` season match rate across all 4 weather conditions; `outerwear_rate` rises from `0.0` (`hot`/`clear`) to `0.2444` (`rainy`/`cold`), with `topk_set_overlap = 0.0` and `top1_changed = true` in all 3 fixtures.
 - **Occasion rules:** `Formal`/`Party` vs `Casual` shifted scores (`-0.0189` to `-0.0511`) without changing top-K (`topk_set_overlap = 1.0`), because `recommendation_service.py` applies a soft 25% occasion blend (`0.75 * transformer + 0.25 * occasion_score`), permitting `16` `party`-tagged items in `Formal` runs when Transformer margins dominate.
+
+### Updated Occasion & CNN Experiments (actual, 2026-12-05)
+- **Occasion constraints + configurable rerank (`occasion_rerank_weight=0.35`, `evaluation/results/extended_context_eval.json`):** `total_occasion_rule_violations` dropped from **16 to 0** across all 36 runs; occasion match rates improved for `Casual` (`0.5667 -> 0.6333`), `Formal` (`0.4111 -> 0.4445`), and `Party` (`0.1778 -> 0.2222`), with `0` weather violations and graceful fallback when no compliant items exist.
+- **CNN Outerwear imbalance experiments (selected on validation split `3,927` items, `28` Outerwear):**
+  - Baseline (`categorizer.backup_prev.pt`): `val_acc 0.9885`, `val_macro_f1 0.9141`, `val_outerwear_f1 0.6038`.
+  - Class-weighted + strong aug (`--class-weighted --strong-aug --select-by macro_f1`, promoted to `categorizer.pt`): `val_acc 0.9837`, `val_macro_f1 0.9188`, `val_outerwear_f1 0.6471`.
+  - Balanced sampler + strong aug (`--balanced-sampler --strong-aug --select-by macro_f1`): `val_acc 0.9778`, `val_macro_f1 0.9087`, `val_outerwear_f1 0.6222`.
+  - **Promoted checkpoint held-out test (`evaluation/results/categorizer_test.json`, 3,839 items, 0 hash overlap):** accuracy **97.99%**, macro F1 **0.8881**, weighted F1 **0.9801**, Outerwear recall **0.5385** (up from 0.4615) / precision **0.4828** / F1 **0.5091**.
 
 ### Pytest Warnings Investigation (4 warnings)
 1. `StarletteDeprecationWarning` (`fastapi.testclient` / `httpx`): upstream FastAPI/Starlette test-client deprecation notice.

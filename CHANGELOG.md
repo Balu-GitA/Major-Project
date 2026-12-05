@@ -139,5 +139,12 @@
 
 ### Verified
 - Full test suite: **46 passed, 4 warnings** (all 4 warnings investigated and documented as upstream/PyTorch notices).
-- `PROJECT_PLAN.md` untouched; official Polyvore images confirmed absent at `datasets/polyvore/images/`.
+## [0.10.1] - 2026-12-05 - Targeted Improvements (CNN Imbalance, Occasion Constraints, LAN Mobile)
+### Added/Changed
+- `training/train_categorizer.py`: added `--class-weighted`, `--balanced-sampler`, `--imbalance-power`, `--strong-aug`, `--select-by macro_f1`, `--no-resume`, and per-epoch validation `val_macro_f1`/`val_outerwear_f1` tracking.
+- Promoted validation-best class-weighted + strong-aug checkpoint (`val_macro_f1 0.9188`, `val_outerwear_f1 0.6471`) to `backend/checkpoints/categorizer.pt` (preserving previous checkpoint as `categorizer.backup_prev.pt`); held-out test accuracy `97.99%`, Outerwear recall `0.5385` (up from `0.4615`).
+- `backend/utils/occasion_filter.py` & `backend/config.py`: category-aware occasion constraints (`Formal` excludes `party` when compliant items exist, with graceful fallback), plus configurable `occasion_rerank_weight` (default `0.35`). Extended context eval (`36` runs): `total_occasion_rule_violations` `16 -> 0`, occasion match rates improved across all 3 occasions.
+- `scripts/start.ps1` & `web_app/app.py`: added `-Lan` mode (`0.0.0.0` + LAN URL printout) and local-path image streaming so mobile browsers over Wi-Fi render wardrobe images cleanly.
+- `docs/demo_and_screenshot_checklist.md` & 2 new tests in `tests/test_app_quality.py` (occasion fallback + feedback analyzer pipeline).
+- Full test suite: **48 passed, 4 warnings**.
 

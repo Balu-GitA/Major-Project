@@ -15,6 +15,7 @@ import hashlib
 from itertools import product
 from typing import Dict, List, Optional
 
+from backend.config import settings
 from backend.database import db
 from backend.models.compatibility import compatibility_model
 from backend.utils.occasion_filter import filter_by_occasion, is_supported_occasion
@@ -123,12 +124,15 @@ class RecommendationService:
                 break
 
         candidates = candidates[:60]
-        filter_by_occasion(candidates, occasion)
+        candidates = filter_by_occasion(candidates, occasion)
 
         # Ensure the checkpoint load is attempted once so status reporting is
         # accurate even when no candidate can be scored.
         compatibility_model.load()
         model_loaded = compatibility_model.is_loaded()
+
+        rerank_w = max(0.0, min(1.0, float(getattr(settings, "occasion_rerank_weight", 0.35))))
+        model_w = 1.0 - rerank_w
 
         # Score candidates
         scored: List[Dict] = []
@@ -152,7 +156,7 @@ class RecommendationService:
                 c["score_source"] = "heuristic"
             else:
                 # Blend with occasion/weather for explainability
-                score = 0.75 * float(score) + 0.25 * float(c.get("occasion_score", 0.5))
+                score = model_w * float(score) + rerank_w * float(c.get("occasion_score", 0.5))
                 c["score_source"] = "transformer+context"
 
             explanation = (

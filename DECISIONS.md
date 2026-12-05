@@ -102,4 +102,14 @@ Each entry: Date | Decision | Rationale | Impact
 - **What would unblock it (user action):** legally obtained Polyvore images placed at `datasets/polyvore/images/` keyed by the official item ids. The existing `evaluation/evaluate_fitb.py` / `evaluate_cp_auc.py` scripts and CLI commands then run unchanged; incomplete items are skipped and counted.
 - **Impact:** Independent item-level splits are preserved (no outfit or item crosses train/val/test). The limitation is documented in `TEST_REPORT.md`, `evaluation/README.md`, `docs/dataset.md` and the final delivery report.
 
+### 2026-12-05 | Outerwear class-imbalance experiments (validation-selected)
+- **Decision:** Evaluate `--class-weighted` (`imbalance_power=0.5`), `--balanced-sampler`, and `--strong-aug` (`ColorJitter` + `RandomRotation(10)`) strictly on the validation split (`3,927` items, `28` Outerwear), preserving the previous unweighted checkpoint at `backend/checkpoints/categorizer.backup_prev.pt`. Promote the validation-best macro-F1 model (`--class-weighted --strong-aug --select-by macro_f1`, epoch 4) to `backend/checkpoints/categorizer.pt`.
+- **Rationale:** On validation, class-weighted + strong augmentation raised `val_macro_f1` (`0.9141 -> 0.9188`) and `val_outerwear_f1` (`0.6038 -> 0.6471`), whereas balanced oversampling overfit on the 245 unique Outerwear images (`val_macro_f1` peaked at `0.9087` in epoch 1). On the held-out test set (`3,839` items, `26` Outerwear), the promoted checkpoint raised Outerwear recall (`0.4615 -> 0.5385`) at lower Outerwear precision (`0.6000 -> 0.4828`, F1 `0.5091`), with `97.99%` overall accuracy. We do not revert based on the held-out test set.
+- **Impact:** Both validation and held-out metrics are reported transparently; further Outerwear gains require more unique Outerwear training images rather than loss reweighting alone.
+
+### 2026-12-05 | Category-aware occasion constraints and configurable soft reranking
+- **Decision:** Update `backend/utils/occasion_filter.py` to disallow `party`-tagged items in `Formal` recommendations when compliant candidates exist, with graceful fallback (`fallback` annotation) when no compliant items exist; make reranking weight configurable via `settings.occasion_rerank_weight` (default `0.35`).
+- **Rationale:** Extended context evaluation previously showed `16` `party`-tagged items appearing in `Formal` recommendations under pure soft reranking.
+- **Impact:** In `evaluation/results/extended_context_eval.json` (36 runs), `total_occasion_rule_violations` dropped from `16` to `0`, and occasion match rates improved across `Casual` (`0.5667 -> 0.6333`), `Formal` (`0.4111 -> 0.4445`), and `Party` (`0.1778 -> 0.2222`), while preserving `0` weather violations and `100%` wardrobe coverage.
+
 

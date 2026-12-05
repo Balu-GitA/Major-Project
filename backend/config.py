@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     compatibility_checkpoint: str = "backend/checkpoints/compatibility.pt"
     clip_model_name: str = "ViT-B/32"
     model_backbone: str = "resnet18"
+    occasion_rerank_weight: float = 0.35
 
     model_config = {
         "env_file": ".env",

@@ -1,0 +1,165 @@
+{
+  "generated_at": "2026-12-05T06:19:15.734291+00:00",
+  "checkpoint": "backend\\checkpoints\\categorizer.backup_prev.pt",
+  "device": "cpu",
+  "split": "val",
+  "checkpoint_status": {
+    "loaded": true,
+    "categories": [
+      "Tops",
+      "Bottoms",
+      "Shoes",
+      "Outerwear",
+      "Accessories"
+    ],
+    "class_to_idx": {
+      "Tops": 0,
+      "Bottoms": 1,
+      "Shoes": 2,
+      "Outerwear": 3,
+      "Accessories": 4
+    },
+    "error": null
+  },
+  "samples_requested": 3927,
+  "samples_scored": 3927,
+  "missing_images": 0,
+  "item_id_overlap": {
+    "val_train": 0,
+    "val_test": 0
+  },
+  "image_hash_overlap": null,
+  "metrics": {
+    "accuracy": 0.988540870893812,
+    "precision_macro": 0.9214728653313484,
+    "recall_macro": 0.9075375281739279,
+    "f1_macro": 0.9141158929176285,
+    "precision_weighted": 0.9882764761440204,
+    "recall_weighted": 0.988540870893812,
+    "f1_weighted": 0.9883938269746566,
+    "mean_confidence": 0.9894633538810418,
+    "per_class": {
+      "Tops": {
+        "precision": 0.9859961807765755,
+        "recall": 0.98851308232291,
+        "f1": 0.9872530274059911,
+        "support": 1567
+      },
+      "Bottoms": {
+        "precision": 0.9922178988326849,
+        "recall": 0.9883720930232558,
+        "f1": 0.9902912621359223,
+        "support": 258
+      },
+      "Shoes": {
+        "precision": 0.9978308026030369,
+        "recall": 0.998914223669924,
+        "f1": 0.9983722192078134,
+        "support": 921
+      },
+      "Outerwear": {
+        "precision": 0.64,
+        "recall": 0.5714285714285714,
+        "f1": 0.6037735849056604,
+        "support": 28
+      },
+      "Accessories": {
+        "precision": 0.9913194444444444,
+        "recall": 0.9904596704249783,
+        "f1": 0.9908893709327549,
+        "support": 1153
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "Tops",
+        "Bottoms",
+        "Shoes",
+        "Outerwear",
+        "Accessories"
+      ],
+      "matrix": [
+        [
+          1549,
+          1,
+          0,
+          9,
+          8
+        ],
+        [
+          1,
+          255,
+          0,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          920,
+          0,
+          0
+        ],
+        [
+          12,
+          0,
+          0,
+          16,
+          0
+        ],
+        [
+          8,
+          1,
+          2,
+          0,
+          1142
+        ]
+      ]
+    },
+    "classification_report": {
+      "Tops": {
+        "precision": 0.9859961807765755,
+        "recall": 0.98851308232291,
+        "f1-score": 0.9872530274059911,
+        "support": 1567.0
+      },
+      "Bottoms": {
+        "precision": 0.9922178988326849,
+        "recall": 0.9883720930232558,
+        "f1-score": 0.9902912621359223,
+        "support": 258.0
+      },
+      "Shoes": {
+        "precision": 0.9978308026030369,
+        "recall": 0.998914223669924,
+        "f1-score": 0.9983722192078134,
+        "support": 921.0
+      },
+      "Outerwear": {
+        "precision": 0.64,
+        "recall": 0.5714285714285714,
+        "f1-score": 0.6037735849056604,
+        "support": 28.0
+      },
+      "Accessories": {
+        "precision": 0.9913194444444444,
+        "recall": 0.9904596704249783,
+        "f1-score": 0.9908893709327549,
+        "support": 1153.0
+      },
+      "accuracy": 0.988540870893812,
+      "macro avg": {
+        "precision": 0.9214728653313484,
+        "recall": 0.9075375281739279,
+        "f1-score": 0.9141158929176285,
+        "support": 3927.0
+      },
+      "weighted avg": {
+        "precision": 0.9882764761440204,
+        "recall": 0.988540870893812,
+        "f1-score": 0.9883938269746566,
+        "support": 3927.0
+      }
+    }
+  }
+}

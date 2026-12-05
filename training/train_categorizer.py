@@ -30,7 +30,7 @@ from typing import Optional
 import numpy as np
 import torch
 from torch import nn
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 from torchvision import datasets, models, transforms
 
 CATEGORIES = ["Tops", "Bottoms", "Shoes", "Outerwear", "Accessories"]
@@ -132,10 +132,29 @@ def limit_dataset(dataset, max_per_class: int, max_total: int, seed: int):
     return Subset(dataset, chosen)
 
 
+def _subset_targets(ds) -> list[int]:
+    if isinstance(ds, Subset):
+        return [int(ds.dataset.targets[i]) for i in ds.indices]
+    return [int(t) for t in ds.targets]
+
+
+def _f1_stats(preds: list[int], targets: list[int], num_classes: int) -> tuple[float, list[float]]:
+    f1s: list[float] = []
+    for c in range(num_classes):
+        tp = sum(1 for p, t in zip(preds, targets) if p == c and t == c)
+        fp = sum(1 for p, t in zip(preds, targets) if p == c and t != c)
+        fn = sum(1 for p, t in zip(preds, targets) if p != c and t == c)
+        denom = 2 * tp + fp + fn
+        f1s.append((2 * tp / denom) if denom > 0 else 0.0)
+    return sum(f1s) / max(len(f1s), 1), f1s
+
+
 def evaluate(model, loader, device, use_amp: bool):
     model.eval()
     correct = total = 0
     loss_sum = 0.0
+    all_preds: list[int] = []
+    all_targets: list[int] = []
     criterion = nn.CrossEntropyLoss()
     with torch.inference_mode():
         for x, y in loader:
@@ -144,9 +163,19 @@ def evaluate(model, loader, device, use_amp: bool):
                 logits = model(x)
                 loss = criterion(logits.float(), y)
             loss_sum += loss.item() * x.size(0)
-            correct += (logits.argmax(1) == y).sum().item()
+            preds = logits.argmax(1)
+            correct += (preds == y).sum().item()
             total += x.size(0)
-    return loss_sum / max(total, 1), correct / max(total, 1)
+            all_preds.extend(preds.cpu().tolist())
+            all_targets.extend(y.cpu().tolist())
+    macro_f1, per_class_f1 = _f1_stats(all_preds, all_targets, len(CATEGORIES))
+    outer_idx = CATEGORIES.index("Outerwear")
+    return (
+        loss_sum / max(total, 1),
+        correct / max(total, 1),
+        macro_f1,
+        per_class_f1[outer_idx],
+    )
 
 
 def main() -> None:
@@ -172,6 +201,12 @@ def main() -> None:
     parser.add_argument("--max-train-samples", type=int, default=0)
     parser.add_argument("--max-val-samples", type=int, default=0)
     parser.add_argument("--resume", default=None, help="Checkpoint to resume (.latest.pt by default)")
+    parser.add_argument("--no-resume", action="store_true", help="Ignore existing checkpoints and train fresh")
+    parser.add_argument("--class-weighted", action="store_true", help="Use inverse-frequency^power class weights in CrossEntropyLoss")
+    parser.add_argument("--balanced-sampler", action="store_true", help="Use WeightedRandomSampler on training set")
+    parser.add_argument("--imbalance-power", type=float, default=0.5, help="Exponent for class weights/sampler (0.5 = sqrt inverse freq)")
+    parser.add_argument("--strong-aug", action="store_true", help="Enable ColorJitter and RandomRotation augmentation")
+    parser.add_argument("--select-by", choices=["val_acc", "macro_f1"], default="val_acc")
     parser.add_argument("--save-every", type=int, default=1, help="Keep a latest checkpoint every N epochs")
     amp_group = parser.add_mutually_exclusive_group()
     amp_group.add_argument("--amp", dest="amp", action="store_true", default=True)
@@ -193,13 +228,21 @@ def main() -> None:
     if not train_dir.exists() or not val_dir.exists():
         raise FileNotFoundError(f"Expected {train_dir} and {val_dir} to exist")
 
-    tfm_train = transforms.Compose([
+    aug_list = [
         transforms.Resize((256, 256)),
         transforms.RandomResizedCrop(224),
         transforms.RandomHorizontalFlip(),
+    ]
+    if args.strong_aug:
+        aug_list.extend([
+            transforms.RandomRotation(10),
+            transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.05),
+        ])
+    aug_list.extend([
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
+    tfm_train = transforms.Compose(aug_list)
     tfm_eval = transforms.Compose([
         transforms.Resize((224, 224)),
         transforms.ToTensor(),
@@ -225,13 +268,35 @@ def main() -> None:
         pin_memory=(device.type == "cuda" and not args.no_pin_memory),
         persistent_workers=args.num_workers > 0,
     )
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, **loader_kwargs)
+    train_targets = _subset_targets(train_ds)
+    counts = np.bincount(train_targets, minlength=len(CATEGORIES)).astype(np.float64)
+    counts = np.maximum(counts, 1.0)
+
+    sampler = None
+    if args.balanced_sampler:
+        inv = (1.0 / counts) ** args.imbalance_power
+        sample_weights = torch.as_tensor([inv[t] for t in train_targets], dtype=torch.double)
+        sampler = WeightedRandomSampler(sample_weights, num_samples=len(train_targets), replacement=True)
+
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=args.batch_size,
+        shuffle=(sampler is None),
+        sampler=sampler,
+        **loader_kwargs,
+    )
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, **loader_kwargs)
 
     model = build_model(args.backbone, len(CATEGORIES), args.unfreeze).to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.Adam(params, lr=args.lr)
-    criterion = nn.CrossEntropyLoss()
+    if args.class_weighted:
+        raw_w = (counts.sum() / (len(CATEGORIES) * counts)) ** args.imbalance_power
+        norm_w = raw_w / raw_w.mean()
+        class_weights = torch.as_tensor(norm_w, dtype=torch.float32, device=device)
+        criterion = nn.CrossEntropyLoss(weight=class_weights)
+    else:
+        criterion = nn.CrossEntropyLoss()
 
     out = Path(args.output)
     latest = out.with_name(out.stem + ".latest.pt")
@@ -240,8 +305,8 @@ def main() -> None:
     best_state: Optional[dict] = None
     history: list[dict] = []
 
-    resume_path = Path(args.resume) if args.resume else (latest if latest.exists() else out)
-    if resume_path.exists():
+    resume_path = None if args.no_resume else (Path(args.resume) if args.resume else (latest if latest.exists() else out))
+    if resume_path is not None and resume_path.exists():
         payload = torch.load(resume_path, map_location=device)
         resumed_backbone = payload.get("backbone", args.backbone)
         if resumed_backbone != args.backbone:
@@ -298,21 +363,25 @@ def main() -> None:
                 optimizer.zero_grad(set_to_none=True)
 
         train_loss = running / max(seen, 1)
-        val_loss, val_acc = evaluate(model, val_loader, device, use_amp)
+        val_loss, val_acc, val_macro_f1, val_outer_f1 = evaluate(model, val_loader, device, use_amp)
         history.append({
             "epoch": epoch,
             "train_loss": train_loss,
             "val_loss": val_loss,
             "val_acc": val_acc,
+            "val_macro_f1": val_macro_f1,
+            "val_outerwear_f1": val_outer_f1,
         })
         print(
             f"epoch {epoch}/{args.epochs}: train_loss={train_loss:.4f} "
-            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f}"
+            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f} "
+            f"val_macro_f1={val_macro_f1:.4f} val_outerwear_f1={val_outer_f1:.4f}"
         )
 
-        improved = val_acc > best_acc
+        metric = val_macro_f1 if args.select_by == "macro_f1" else val_acc
+        improved = metric > best_acc
         if improved:
-            best_acc = val_acc
+            best_acc = metric
             best_state = cpu_state(model)
         latest_payload = {
             "model_state_dict": cpu_state(model),

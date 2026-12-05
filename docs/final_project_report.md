@@ -53,8 +53,8 @@ See [architecture.md](architecture.md) for:
 ## 7. Experimental Results (Verified)
 
 ### 7.1 CNN Categorizer (Held-Out Test Split, 3,839 Items)
-- **Overall:** Accuracy **98.41%**, Macro P/R/F1 **0.9093 / 0.8812 / 0.8934**, Weighted F1 **0.9838**, 0 item-id and 0 image-hash overlap with train/val (`evaluation/results/categorizer_test.json`).
-- **Per-Class F1:** Tops `0.985` (1,537), Bottoms `0.981` (263), Shoes `0.995` (887), Outerwear `0.522` (26), Accessories `0.985` (1,126).
+- **Overall:** Accuracy **97.99%** (class-weighted + strong-aug checkpoint selected on validation `val_macro_f1=0.9188`; previous unweighted checkpoint `98.41%` preserved), Macro P/R/F1 **0.8840 / 0.8941 / 0.8881**, Weighted F1 **0.9801**, 0 item-id and 0 image-hash overlap with train/val (`evaluation/results/categorizer_test.json`).
+- **Per-Class F1:** Tops `0.980` (1,537), Bottoms `0.975` (263), Shoes `0.997` (887), Outerwear `0.509` (26, recall improved `0.462 -> 0.538`), Accessories `0.979` (1,126).
 
 ### 7.2 Compatibility Model & Baselines (3,000 Held-Out Pseudo-Outfits)
 - **Full Model (`mean_std_gated_cross`):** **ROC AUC 0.8328**, Accuracy@0.5 **76.07%**, Mean Positive **0.6803**, Mean Negative **0.2364** (`evaluation/results/pseudo_outfits.json`).
@@ -64,7 +64,7 @@ See [architecture.md](architecture.md) for:
 ### 7.3 Extended Context Ablation (3 Disjoint 20-Item Held-Out Fixtures × 12 Contexts = 36 Runs)
 From `evaluation/results/extended_context_eval.json`:
 - **Weather Conditioning:** `0` weather rule violations across all 36 runs; `100%` season match rate. Switching `clear` (22°C) to `rainy` (12°C rain) or `cold` (4°C snow) changed top-1 and top-K (`topk_set_overlap = 0.0`) in all 3 fixtures (`mean_score_delta` `+0.1484` to `+0.2280`), increasing `outerwear_rate` from `0.0` to `0.2444`. `hot` (34°C) vs `clear` (22°C) showed `topk_set_overlap = 1.0` as both exclude outerwear.
-- **Occasion Conditioning:** `Formal` and `Party` vs `Casual` shifted blended scores (`-0.0189` to `-0.0511`) while keeping `topk_set_overlap = 1.0`. **Diagnosis:** `recommendation_service.py` uses a soft 25% occasion blend (`0.75 * transformer + 0.25 * occasion_score`), so when Transformer margins exceed the `0.25` swing, rankings stay fixed; this also permitted `16` `party`-tagged items in `Formal` results across the 36 runs.
+- **Occasion Conditioning (Updated):** Category-aware formality constraints (`Formal` excludes `party`-tagged items when compliant items exist, with graceful fallback) and `occasion_rerank_weight=0.35` reduced `total_occasion_rule_violations` from **16 to 0** across all 36 runs and improved occasion match rates (`Casual: 0.5667 -> 0.6333`, `Formal: 0.4111 -> 0.4445`, `Party: 0.1778 -> 0.2222`).
 
 ---
 

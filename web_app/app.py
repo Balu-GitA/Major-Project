@@ -96,6 +96,18 @@ def show_upload(client: ApiClient) -> None:
             st.error(f"Upload failed: {exc.message}")
 
 
+def _render_item_image(item: dict, width) -> None:
+    """Prefer local file path so Streamlit streams images to LAN/mobile browsers too."""
+    img_path = item.get("image_path")
+    img_url = item.get("image_url")
+    if img_path and Path(img_path).exists():
+        st.image(img_path, width=width)
+    elif img_url:
+        st.image(f"{API_BASE}{img_url}", width=width)
+    else:
+        st.caption(f"Image: {img_path}")
+
+
 def show_wardrobe(client: ApiClient) -> None:
     st.title("Your Wardrobe")
     filter_cat = st.selectbox("Filter by category", ["All"] + CATEGORIES)
@@ -115,14 +127,7 @@ def show_wardrobe(client: ApiClient) -> None:
         col = cols[idx % 3]
         with col:
             st.markdown(f"**#{item['id']} — {item['category']}**")
-            img_url = item.get("image_url")
-            img_path = item.get("image_path")
-            if img_url:
-                st.image(f"{API_BASE}{img_url}", width="stretch")
-            elif img_path and Path(img_path).exists():
-                st.image(img_path, width="stretch")
-            else:
-                st.caption(f"Image: {img_path}")
+            _render_item_image(item, width="stretch")
             st.caption(
                 f"Formality: {item.get('formality_tag') or '-'} | "
                 f"Season: {item.get('season_tag') or '-'}"
@@ -192,11 +197,7 @@ def show_recommendations(client: ApiClient) -> None:
                     st.write(rec.get("explanation", ""))
                     for item in rec.get("items", []):
                         st.write(f"- {item.get('category')}: item #{item.get('item_id')}")
-                        img_url = item.get("image_url")
-                        if img_url:
-                            st.image(f"{API_BASE}{img_url}", width=140)
-                        elif item.get("image_path") and Path(item["image_path"]).exists():
-                            st.image(item["image_path"], width=140)
+                        _render_item_image(item, width=140)
         except ApiError as exc:
             st.error(f"Recommendations failed: {exc.message}")
 

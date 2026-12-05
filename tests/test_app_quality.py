@@ -151,3 +151,56 @@ def test_frontend_pages_exist_and_compile():
     for path in files:
         assert path.exists(), f"Missing frontend file: {path}"
         py_compile.compile(str(path), doraise=True)
+
+
+def test_occasion_constraints_and_graceful_fallback():
+    from backend.utils.occasion_filter import filter_by_occasion
+
+    formal_cand = {
+        "items": [
+            {"id": 1, "category": "Tops", "formality_tag": "formal"},
+            {"id": 2, "category": "Bottoms", "formality_tag": "formal"},
+        ]
+    }
+    party_cand = {
+        "items": [
+            {"id": 3, "category": "Tops", "formality_tag": "party"},
+            {"id": 4, "category": "Bottoms", "formality_tag": "casual"},
+        ]
+    }
+    # When compliant formal candidate exists, party candidate is filtered out
+    filtered = filter_by_occasion([formal_cand, party_cand], "Formal")
+    assert len(filtered) == 1
+    assert filtered[0]["items"][0]["id"] == 1
+    assert filtered[0]["occasion_violations"] == 0
+
+    # When NO compliant formal candidate exists, graceful fallback keeps candidate
+    fallback = filter_by_occasion([party_cand], "Formal")
+    assert len(fallback) == 1
+    assert "fallback" in fallback[0]["occasion_reason"]
+
+
+def test_user_feedback_analyzer_pipeline(tmp_path, monkeypatch):
+    import json
+    import sys
+    import evaluation.analyze_user_feedback as auf
+
+    csv_file = tmp_path / "feedback.csv"
+    csv_file.write_text(
+        "session_id,outfit_id,occasion,weather_condition,compatibility_rating,weather_rating,occasion_rating,overall_rating,would_wear,comments\n"
+        "U01,1,Casual,clear,4,5,4,4,Yes,Nice\n"
+        "U02,2,Formal,rain,5,4,5,5,Yes,Great\n",
+        encoding="utf-8",
+    )
+    out_json = tmp_path / "qualitative.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["analyze_user_feedback.py", "--csv", str(csv_file), "--db", str(tmp_path / "missing.db"), "--output", str(out_json)],
+    )
+    assert auf.main() == 0
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    assert data["status"] == "PASSED"
+    assert data["csv_responses"] == 2
+    assert data["csv_ratings"]["overall_rating"]["mean"] == 4.5
+    assert data["would_wear_rate"] == 1.0

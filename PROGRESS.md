@@ -9,7 +9,7 @@ Git identity: iamdineshreddy / madduladineshreddy78@gmail.com
 ## Current Status (2026-12-05)
 Phases 0-9 and 11 implemented. Phase 1 metadata validation is complete. The Re-PolyVore image mirror was removed at the user's request; the replacement **fashion-product catalog** (`ashraq/fashion-product-images-small`, 384x512 derivative) is downloaded and prepared. Local CUDA GPU environment is configured and verified. Polyvore FITB/CP-AUC remain blocked (no official images); catalog compatibility results are weak supervision over pseudo-outfits and are labelled accordingly.
 
-Training is complete on **leak-free splits**: CNN categorizer held-out accuracy **98.41%**, and the fixed compatibility model reaches **ROC AUC 0.833 / 76.1% accuracy** on held-out pseudo-outfits, beating all baselines. Full test suite: **46 passed**. Backend end-to-end verification, extended context evaluation (3 fixtures × 12 contexts = 36 runs), real-wardrobe testing kit, and academic deliverables are complete.
+Training is complete on **leak-free splits**: CNN categorizer held-out accuracy **97.99%** (class-weighted + strong-augmentation checkpoint selected on validation `val_macro_f1=0.9188`, Outerwear recall `0.4615 -> 0.5385`; previous unweighted checkpoint `98.41%` preserved at `categorizer.backup_prev.pt`), and the fixed compatibility model reaches **ROC AUC 0.8328 / 76.07% accuracy** on held-out pseudo-outfits, beating all baselines. Full test suite: **48 passed**. Backend end-to-end verification, extended context evaluation (3 fixtures × 12 contexts = 36 runs, `0` weather and `0` occasion violations), real-wardrobe testing kit, demo/screenshot checklist, and academic deliverables are complete.
 
 ## Completed
 - Phase 0: Setup/plan/structure/git/scripts/env
