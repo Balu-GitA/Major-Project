@@ -9,7 +9,7 @@ Git identity: iamdineshreddy / madduladineshreddy78@gmail.com
 ## Current Status (2026-12-05)
 Phases 0-9 and 11 implemented. Phase 1 metadata validation is complete. The Re-PolyVore image mirror was removed at the user's request; the replacement **fashion-product catalog** (`ashraq/fashion-product-images-small`, 384x512 derivative) is downloaded and prepared. Local CUDA GPU environment is configured and verified. Polyvore FITB/CP-AUC remain blocked (no official images); catalog compatibility results are weak supervision over pseudo-outfits and are labelled accordingly.
 
-Training is complete on **leak-free splits**: CNN categorizer held-out accuracy **98.41%**, and the fixed compatibility model reaches **ROC AUC 0.833 / 76.1% accuracy** on held-out pseudo-outfits, beating all baselines. Full test suite: **41 passed**. Backend end-to-end verification passed (owned-wardrobe-only recommendations, transformer scoring, weather/occasion, 12/12 auto-categorization).
+Training is complete on **leak-free splits**: CNN categorizer held-out accuracy **98.41%**, and the fixed compatibility model reaches **ROC AUC 0.833 / 76.1% accuracy** on held-out pseudo-outfits, beating all baselines. Full test suite: **46 passed**. Backend end-to-end verification, extended context evaluation (3 fixtures × 12 contexts = 36 runs), real-wardrobe testing kit, and academic deliverables are complete.
 
 ## Completed
 - Phase 0: Setup/plan/structure/git/scripts/env
@@ -36,6 +36,9 @@ Training is complete on **leak-free splits**: CNN categorizer held-out accuracy 
 - Ablation + baselines report in `evaluation/results/compatibility_baselines.json`; regression tests for architecture, padding invariance and checkpoint round-trip
 - Backend e2e: owned-wardrobe-only recommendations, `score_source=transformer+context`, weather/occasion conditioning, 12/12 auto-categorization
 - Weather/occasion ablation: deterministic 20-item held-out catalog fixture (`evaluation/results/ablation.json`), `status=PASSED`, `weather_effect` (`topk_set_overlap=0.0`, `top1_changed=true`, `mean_score_delta=-0.1484`), `occasion_effect` (`mean_score_delta=+0.0333`), `combined_effect` (`topk_set_overlap=0.0`, `top1_changed=true`, `mean_score_delta=-0.1766`)
+- Extended context evaluation (`evaluation/extended_context_eval.py`, `evaluation/results/extended_context_eval.json`): 3 disjoint 20-item test fixtures × 3 occasions × 4 weathers (36 runs); `0` weather violations, `100%` season match rate, `outerwear_rate` `0.0 -> 0.2444` in rainy/cold; diagnosed soft 25% occasion reranking (`16` party-in-Formal violations)
+- Real wardrobe testing kit: `docs/real_wardrobe_testing_guide.md`, `evaluation/templates/user_feedback_template.csv`, `evaluation/analyze_user_feedback.py`
+- Academic deliverables: updated `docs/architecture.md` (UML, Level 0/1 DFD, SQLite schema, algorithms), added `docs/final_project_report.md` and `docs/presentation_outline.md`
 
 ## Prepared Training Notebooks
 - `training/notebooks/01_cnn_categorizer_training.ipynb`

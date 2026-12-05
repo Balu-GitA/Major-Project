@@ -1,0 +1,728 @@
+{
+  "evaluation": "extended_context_ablation",
+  "status": "PASSED",
+  "date": "2026-12-05T06:08:18.396042+00:00",
+  "checkpoint": "backend\\checkpoints\\compatibility.pt",
+  "fixtures_evaluated": 3,
+  "items_per_fixture": 20,
+  "total_distinct_test_items": 60,
+  "occasions": [
+    "Casual",
+    "Formal",
+    "Party"
+  ],
+  "weather_conditions": {
+    "hot": {
+      "temperature": 34.0,
+      "weather_condition": "clear"
+    },
+    "clear": {
+      "temperature": 22.0,
+      "weather_condition": "clear"
+    },
+    "rainy": {
+      "temperature": 12.0,
+      "weather_condition": "rain"
+    },
+    "cold": {
+      "temperature": 4.0,
+      "weather_condition": "snow"
+    }
+  },
+  "summary": {
+    "total_weather_rule_violations": 0,
+    "total_occasion_rule_violations": 16,
+    "weather_suitability": {
+      "hot": {
+        "outerwear_rate": 0.0,
+        "season_match_rate": 1.0
+      },
+      "clear": {
+        "outerwear_rate": 0.0,
+        "season_match_rate": 1.0
+      },
+      "rainy": {
+        "outerwear_rate": 0.2444,
+        "season_match_rate": 1.0
+      },
+      "cold": {
+        "outerwear_rate": 0.2444,
+        "season_match_rate": 1.0
+      }
+    },
+    "occasion_suitability": {
+      "Casual": {
+        "occasion_match_rate": 0.5667
+      },
+      "Formal": {
+        "occasion_match_rate": 0.4111
+      },
+      "Party": {
+        "occasion_match_rate": 0.1778
+      }
+    },
+    "occasion_diagnosis": "Occasion conditioning in recommendation_service.py uses soft reranking (0.75 * transformer_score + 0.25 * occasion_score) rather than hard filtering. When the Transformer score margin between top candidates exceeds the maximum 0.25 * delta(occasion_score) swing (or when top candidates share similar formality tags), scores shift without changing the top-K set."
+  },
+  "fixtures": [
+    {
+      "fixture_id": 1,
+      "items": 20,
+      "weather_vs_casual_clear": {
+        "hot": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": 0.0
+        },
+        "rainy": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.1484
+        },
+        "cold": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.1484
+        }
+      },
+      "occasion_vs_casual_clear": {
+        "Formal": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.0333
+        },
+        "Party": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.0333
+        }
+      },
+      "runs": {
+        "Casual_hot": {
+          "count": 3,
+          "mean_score": 0.7082,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 1.0
+          }
+        },
+        "Casual_clear": {
+          "count": 3,
+          "mean_score": 0.7082,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 1.0
+          }
+        },
+        "Casual_rainy": {
+          "count": 5,
+          "mean_score": 0.8566,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.5333
+          }
+        },
+        "Casual_cold": {
+          "count": 5,
+          "mean_score": 0.8566,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.5333
+          }
+        },
+        "Formal_hot": {
+          "count": 3,
+          "mean_score": 0.6749,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Formal_clear": {
+          "count": 3,
+          "mean_score": 0.6749,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Formal_rainy": {
+          "count": 5,
+          "mean_score": 0.8848,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.8
+          }
+        },
+        "Formal_cold": {
+          "count": 5,
+          "mean_score": 0.8848,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.8
+          }
+        },
+        "Party_hot": {
+          "count": 3,
+          "mean_score": 0.6749,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Party_clear": {
+          "count": 3,
+          "mean_score": 0.6749,
+          "score_sources": {
+            "transformer+context": 3
+          },
+          "suitability": {
+            "count": 3,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Party_rainy": {
+          "count": 5,
+          "mean_score": 0.8637,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.4
+          }
+        },
+        "Party_cold": {
+          "count": 5,
+          "mean_score": 0.8637,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.4
+          }
+        }
+      }
+    },
+    {
+      "fixture_id": 2,
+      "items": 20,
+      "weather_vs_casual_clear": {
+        "hot": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": 0.0
+        },
+        "rainy": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.1936
+        },
+        "cold": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.1936
+        }
+      },
+      "occasion_vs_casual_clear": {
+        "Formal": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.0189
+        },
+        "Party": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.02
+        }
+      },
+      "runs": {
+        "Casual_hot": {
+          "count": 5,
+          "mean_score": 0.5012,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Casual_clear": {
+          "count": 5,
+          "mean_score": 0.5012,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Casual_rainy": {
+          "count": 5,
+          "mean_score": 0.6948,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.2
+          }
+        },
+        "Casual_cold": {
+          "count": 5,
+          "mean_score": 0.6948,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.2
+          }
+        },
+        "Formal_hot": {
+          "count": 5,
+          "mean_score": 0.4823,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 1,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.2
+          }
+        },
+        "Formal_clear": {
+          "count": 5,
+          "mean_score": 0.4823,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 1,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.2
+          }
+        },
+        "Formal_rainy": {
+          "count": 5,
+          "mean_score": 0.7381,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 1,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Formal_cold": {
+          "count": 5,
+          "mean_score": 0.7381,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 1,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Party_hot": {
+          "count": 5,
+          "mean_score": 0.4812,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        },
+        "Party_clear": {
+          "count": 5,
+          "mean_score": 0.4812,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        },
+        "Party_rainy": {
+          "count": 5,
+          "mean_score": 0.6926,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        },
+        "Party_cold": {
+          "count": 5,
+          "mean_score": 0.6926,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        }
+      }
+    },
+    {
+      "fixture_id": 3,
+      "items": 20,
+      "weather_vs_casual_clear": {
+        "hot": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": 0.0
+        },
+        "rainy": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.228
+        },
+        "cold": {
+          "topk_set_overlap": 0.0,
+          "top1_changed": true,
+          "ranking_changed": true,
+          "mean_score_delta": 0.228
+        }
+      },
+      "occasion_vs_casual_clear": {
+        "Formal": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.0511
+        },
+        "Party": {
+          "topk_set_overlap": 1.0,
+          "top1_changed": false,
+          "ranking_changed": false,
+          "mean_score_delta": -0.02
+        }
+      },
+      "runs": {
+        "Casual_hot": {
+          "count": 5,
+          "mean_score": 0.4434,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.8667
+          }
+        },
+        "Casual_clear": {
+          "count": 5,
+          "mean_score": 0.4434,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.8667
+          }
+        },
+        "Casual_rainy": {
+          "count": 5,
+          "mean_score": 0.6714,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.8,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        },
+        "Casual_cold": {
+          "count": 5,
+          "mean_score": 0.6714,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.8,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0667
+          }
+        },
+        "Formal_hot": {
+          "count": 5,
+          "mean_score": 0.3923,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 2,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Formal_clear": {
+          "count": 5,
+          "mean_score": 0.3923,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 2,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.0
+          }
+        },
+        "Formal_rainy": {
+          "count": 5,
+          "mean_score": 0.6682,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 4,
+            "outerwear_rate": 0.6,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Formal_cold": {
+          "count": 5,
+          "mean_score": 0.6682,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 4,
+            "outerwear_rate": 0.6,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.7333
+          }
+        },
+        "Party_hot": {
+          "count": 5,
+          "mean_score": 0.4234,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.1333
+          }
+        },
+        "Party_clear": {
+          "count": 5,
+          "mean_score": 0.4234,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.0,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.1333
+          }
+        },
+        "Party_rainy": {
+          "count": 5,
+          "mean_score": 0.6953,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.8,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.4
+          }
+        },
+        "Party_cold": {
+          "count": 5,
+          "mean_score": 0.6953,
+          "score_sources": {
+            "transformer+context": 5
+          },
+          "suitability": {
+            "count": 5,
+            "weather_violations": 0,
+            "occasion_violations": 0,
+            "outerwear_rate": 0.8,
+            "season_match_rate": 1.0,
+            "occasion_match_rate": 0.4
+          }
+        }
+      }
+    }
+  ]
+}

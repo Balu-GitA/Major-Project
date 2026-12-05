@@ -130,3 +130,14 @@
 - Test suite: **41 passed, 4 warnings**.
 - Evaluation reports committed under `evaluation/results/*.json` (datasets, images and `.pt` files remain ignored).
 
+## [0.10.0] - 2026-12-05 - Extended Context Eval, Real-Wardrobe Kit, App Quality & Academic Deliverables
+### Added
+- `evaluation/extended_context_eval.py` + `evaluation/results/extended_context_eval.json`: 3 disjoint held-out fixtures × 12 contexts (36 runs) measuring overlap, ranking changes, score deltas, rule violations, and suitability.
+- `docs/real_wardrobe_testing_guide.md`, `evaluation/templates/user_feedback_template.csv`, `evaluation/analyze_user_feedback.py` (+ `evaluation/results/qualitative.json` in `PENDING` state).
+- `tests/test_app_quality.py`: 5 end-to-end tests for edit/delete, weather API failure fallback, heuristic vs transformer labels, owned-only enforcement, path traversal rejection, and frontend page compilation.
+- Academic deliverables: `docs/final_project_report.md`, `docs/presentation_outline.md`, and UML/DFD/SQLite schema/algorithms in `docs/architecture.md`.
+
+### Verified
+- Full test suite: **46 passed, 4 warnings** (all 4 warnings investigated and documented as upstream/PyTorch notices).
+- `PROJECT_PLAN.md` untouched; official Polyvore images confirmed absent at `datasets/polyvore/images/`.
+

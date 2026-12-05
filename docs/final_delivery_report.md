@@ -28,7 +28,7 @@ Date: 2026-12-05
 
 ## Blockers / pending (external/user action)
 1. **Polyvore FITB / CP-AUC remain BLOCKED**: official Polyvore images are absent and the replacement catalog has no outfit labels or matching item ids. These benchmarks are not replaced by pseudo-outfit numbers.
-2. **Weather/occasion on-off ablation** requires a fixed wardrobe fixture; **qualitative user ratings** require a real session. Both are pending and must not be fabricated.
+2. **Qualitative user ratings** require a real user session using `docs/real_wardrobe_testing_guide.md` and `evaluation/analyze_user_feedback.py`. Weather/occasion ablation is now completed (`evaluation/results/ablation.json`, `evaluation/results/extended_context_eval.json`).
 3. Checkpoints are gitignored runtime artifacts; train locally with the documented commands/notebooks before running model-based evaluation.
 
 ## How to run

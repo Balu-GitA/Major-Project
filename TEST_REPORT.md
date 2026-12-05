@@ -9,6 +9,7 @@
 | 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Re-ran after removing Re-PolyVore-specific work; same known deprecation warnings |
 | 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **30 passed, 3 warnings** | Added 7 catalog tests (mapping, split determinism, pseudo-outfit composition/negatives); same known warnings |
 | 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **41 passed, 4 warnings** | Added compatibility architecture/padding/checkpoint tests and 4 split-dedupe tests; extra warning: PyTorch nested-tensor prototype notice |
+| 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest -q` | **46 passed, 4 warnings** | Added 5 Phase D app-quality tests (`tests/test_app_quality.py`: CRUD, weather fallback, heuristic vs transformer labels, owned-only, path traversal, frontend compile) |
 
 ## Test Coverage by Area
 | Area | Tests | Status |
@@ -189,6 +190,21 @@ Fresh isolated DB; real catalog test images uploaded; CPU inference path.
 | Recommendations ⊆ owned wardrobe | **true** (no external items) |
 | `Formal` + Rain + 3C | 200; context `season=winter`, manual weather fallback |
 | Explanation text | includes occasion, weather summary, and scoring source |
+
+### Extended Context Evaluation (actual, 2026-12-05)
+Command:
+```powershell
+.\.venv\Scripts\python.exe evaluation\extended_context_eval.py --checkpoint backend\checkpoints\compatibility.pt --output evaluation\results\extended_context_eval.json
+```
+3 independent disjoint 20-item held-out fixtures (60 distinct test items) × 3 occasions (`Casual`, `Formal`, `Party`) × 4 weather conditions (`hot`, `clear`, `rainy`, `cold`) = 36 runs (`evaluation/results/extended_context_eval.json`):
+- **Weather rules:** `0` weather violations; `100%` season match rate across all 4 weather conditions; `outerwear_rate` rises from `0.0` (`hot`/`clear`) to `0.2444` (`rainy`/`cold`), with `topk_set_overlap = 0.0` and `top1_changed = true` in all 3 fixtures.
+- **Occasion rules:** `Formal`/`Party` vs `Casual` shifted scores (`-0.0189` to `-0.0511`) without changing top-K (`topk_set_overlap = 1.0`), because `recommendation_service.py` applies a soft 25% occasion blend (`0.75 * transformer + 0.25 * occasion_score`), permitting `16` `party`-tagged items in `Formal` runs when Transformer margins dominate.
+
+### Pytest Warnings Investigation (4 warnings)
+1. `StarletteDeprecationWarning` (`fastapi.testclient` / `httpx`): upstream FastAPI/Starlette test-client deprecation notice.
+2. `FutureWarning` (`torch.jit._serialization.py`, 2 occurrences): CLIP ViT-B/32 JIT-scripted archive notice on Python 3.15.
+3. `UserWarning` (`torch.nn.modules.transformer.py`): PyTorch `TransformerEncoder` nested-tensor prototype notice during eval/inference with `src_key_padding_mask`.
+None of the 4 warnings indicate functional errors in project code.
 
 ### Weather/Occasion Ablation (actual, 2026-12-05)
 Command:

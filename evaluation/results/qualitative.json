@@ -1,0 +1,56 @@
+{
+  "evaluation": "qualitative_user_feedback",
+  "status": "PENDING",
+  "date": "2026-12-05T06:08:52.974543+00:00",
+  "csv_source": "evaluation\\templates\\user_feedback_template.csv",
+  "db_source": "backend\\data\\wardrobe.db",
+  "csv_responses": 0,
+  "db_feedback_rows": 0,
+  "csv_ratings": {
+    "compatibility_rating": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "stddev": null,
+      "min": null,
+      "max": null
+    },
+    "weather_rating": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "stddev": null,
+      "min": null,
+      "max": null
+    },
+    "occasion_rating": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "stddev": null,
+      "min": null,
+      "max": null
+    },
+    "overall_rating": {
+      "count": 0,
+      "mean": null,
+      "median": null,
+      "stddev": null,
+      "min": null,
+      "max": null
+    }
+  },
+  "would_wear_rate": null,
+  "overall_by_occasion": {},
+  "db_feedback_summary": {
+    "count": 0,
+    "mean": null,
+    "median": null,
+    "stddev": null,
+    "min": null,
+    "max": null
+  },
+  "blockers": [
+    "No genuine user feedback rows collected yet."
+  ]
+}
