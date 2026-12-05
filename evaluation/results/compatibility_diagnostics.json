@@ -1,0 +1,244 @@
+{
+  "generated_at": "2026-12-05T05:06:03.427351+00:00",
+  "label_source": "catalog pseudo-outfits (heuristic; NOT Polyvore FITB/CP)",
+  "splits": {
+    "train": {
+      "records": 24000,
+      "usable": 24000
+    },
+    "val": {
+      "records": 3000,
+      "usable": 3000
+    },
+    "test": {
+      "records": 3000,
+      "usable": 3000
+    }
+  },
+  "diagnostics": {
+    "label_counts": {
+      "train": {
+        "1": 12000,
+        "0": 12000
+      },
+      "val": {
+        "1": 1500,
+        "0": 1500
+      },
+      "test": {
+        "0": 1500,
+        "1": 1500
+      }
+    },
+    "item_overlap": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    "paired_set_ids": {
+      "train": {
+        "records": 24000,
+        "unique_set_ids": 12000,
+        "note": "each set_id has one positive and one matched negative",
+        "sets_with_exactly_two_records": 12000
+      },
+      "val": {
+        "records": 3000,
+        "unique_set_ids": 1500,
+        "note": "each set_id has one positive and one matched negative",
+        "sets_with_exactly_two_records": 1500
+      },
+      "test": {
+        "records": 3000,
+        "unique_set_ids": 1500,
+        "note": "each set_id has one positive and one matched negative",
+        "sets_with_exactly_two_records": 1500
+      }
+    },
+    "avg_items": {
+      "train": 3.91,
+      "val": 3.899,
+      "test": 3.851
+    },
+    "categories_test": {
+      "Bottoms": 3000,
+      "Shoes": 3000,
+      "Tops": 3000,
+      "Accessories": 1770,
+      "Outerwear": 784
+    },
+    "embedding_norms": {
+      "count": 5000,
+      "min": 0.9994857311248779,
+      "mean": 0.9999965340018272,
+      "max": 1.000522255897522,
+      "dimension": 512
+    },
+    "pairing_test": {
+      "paired_records": 1500,
+      "exactly_one_item_replaced": 1500,
+      "replacement_keeps_category": 1500,
+      "replacement_usage": {
+        "Casual": 539,
+        "Sports": 500,
+        "Formal": 261,
+        "Ethnic": 121,
+        "Smart Casual": 57,
+        "Party": 22
+      },
+      "replacement_gender": {
+        "Women": 546,
+        "Men": 444,
+        "Unisex": 357,
+        "Boys": 83,
+        "Girls": 70
+      },
+      "context_rule": {
+        "usage-mismatch": 807,
+        "gender-mismatch": 693
+      }
+    },
+    "rule_based_test": {
+      "roc_auc": 0.46601355555555557,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 1500,
+        "fn": 0,
+        "tp": 1500
+      },
+      "threshold": 0.5
+    },
+    "clip_cosine_test": {
+      "roc_auc": 0.5646124444444445,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 1500,
+        "fn": 0,
+        "tp": 1500
+      },
+      "threshold": 0.5
+    },
+    "rule_color_score_distribution": {
+      "positive": {
+        "count": 1500,
+        "mean": 0.8887124999999999,
+        "std": 0.07630414505178165,
+        "min": 0.5625,
+        "max": 1.0,
+        "p10": 0.7625,
+        "p50": 0.925,
+        "p90": 0.95
+      },
+      "negative": {
+        "count": 1500,
+        "mean": 0.8968250000000001,
+        "std": 0.07107026013038084,
+        "min": 0.5625,
+        "max": 1.0,
+        "p10": 0.775,
+        "p50": 0.925,
+        "p90": 0.95
+      }
+    }
+  },
+  "baselines": {
+    "random": {
+      "roc_auc": 0.48619999999999997,
+      "accuracy": 0.48333333333333334,
+      "precision": 0.4830393487109905,
+      "recall": 0.4746666666666667,
+      "f1": 0.47881640887693344,
+      "confusion_matrix": {
+        "tn": 738,
+        "fp": 762,
+        "fn": 788,
+        "tp": 712
+      },
+      "threshold": 0.5
+    },
+    "clip_cosine": {
+      "roc_auc": 0.5646124444444445,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 1500,
+        "fn": 0,
+        "tp": 1500
+      },
+      "threshold": 0.5
+    },
+    "rule_color_composition": {
+      "roc_auc": 0.46601355555555557,
+      "accuracy": 0.5,
+      "precision": 0.5,
+      "recall": 1.0,
+      "f1": 0.6666666666666666,
+      "confusion_matrix": {
+        "tn": 0,
+        "fp": 1500,
+        "fn": 0,
+        "tp": 1500
+      },
+      "threshold": 0.5
+    },
+    "logreg_C0.01": {
+      "roc_auc": 0.6854306666666667,
+      "accuracy": 0.6363333333333333,
+      "precision": 0.6472282217422606,
+      "recall": 0.5993333333333334,
+      "f1": 0.6223606784354447,
+      "confusion_matrix": {
+        "tn": 1010,
+        "fp": 490,
+        "fn": 601,
+        "tp": 899
+      },
+      "threshold": 0.5
+    },
+    "logreg_C0.1": {
+      "roc_auc": 0.6757439999999999,
+      "accuracy": 0.6273333333333333,
+      "precision": 0.6390101892285298,
+      "recall": 0.5853333333333334,
+      "f1": 0.6109951287404315,
+      "confusion_matrix": {
+        "tn": 1004,
+        "fp": 496,
+        "fn": 622,
+        "tp": 878
+      },
+      "threshold": 0.5
+    },
+    "logreg_C1.0": {
+      "roc_auc": 0.6727311111111112,
+      "accuracy": 0.6266666666666667,
+      "precision": 0.6399116347569955,
+      "recall": 0.5793333333333334,
+      "f1": 0.6081175647305809,
+      "confusion_matrix": {
+        "tn": 1011,
+        "fp": 489,
+        "fn": 631,
+        "tp": 869
+      },
+      "threshold": 0.5
+    }
+  },
+  "trained_models": {
+    "existing_checkpoint": {
+      "available": false
+    }
+  },
+  "overfit": {}
+}

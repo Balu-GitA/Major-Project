@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 param([string]$PythonVersion = "3.15")
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $venv = Join-Path $repo ".venv-gpu"
 $python = Join-Path $venv "Scripts\python.exe"
 

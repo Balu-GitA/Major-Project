@@ -6,12 +6,15 @@ Repository: https://github.com/Balu-GitA/Major-Project
 Local path: D:\balu\Major-Project  
 Git identity: iamdineshreddy / madduladineshreddy78@gmail.com  
 
-## Current Status (2026-12-04)
-Phases 0–9 and 11 implemented. Phase 1 metadata validation is complete. The previously used Re-PolyVore image mirror was removed at the user's request because it was too large; a replacement image dataset is **PENDING** from the user. Local CUDA GPU environment is configured and verified. Phase 10 real metrics are recorded only after the replacement dataset is validated, trained checkpoints exist, and real runs complete.
+## Current Status (2026-12-05)
+Phases 0-9 and 11 implemented. Phase 1 metadata validation is complete. The Re-PolyVore image mirror was removed at the user's request; the replacement **fashion-product catalog** (`ashraq/fashion-product-images-small`, 384x512 derivative) is downloaded and prepared. Local CUDA GPU environment is configured and verified. Polyvore FITB/CP-AUC remain blocked (no official images); catalog compatibility results are weak supervision over pseudo-outfits and are labelled accordingly.
+
+Training is complete on **leak-free splits**: CNN categorizer held-out accuracy **98.41%**, and the fixed compatibility model reaches **ROC AUC 0.833 / 76.1% accuracy** on held-out pseudo-outfits, beating all baselines. Full test suite: **41 passed**. Backend end-to-end verification passed (owned-wardrobe-only recommendations, transformer scoring, weather/occasion, 12/12 auto-categorization).
 
 ## Completed
 - Phase 0: Setup/plan/structure/git/scripts/env
 - Phase 1: Polyvore metadata downloaded and validated; loader aliases fixed; leakage/category/FITB/CP checks pass; positive/negative samples and category maps generated; synthetic 40-image demo wardrobe; dataset validation script + tests
+- Phase 1 replacement data: fashion-product catalog downloaded (5 parquet shards, 2.03 GB), 44,072 images inspected, 38,836 wearable items extracted at 384x512, article types mapped to the five categories, item-level train/val/test splits created, ImageFolder tree built, and weakly supervised pseudo-outfits generated (12,000 / 1,500 / 1,500 positives + matched negatives)
 - Phase 2: FastAPI+SQLite CRUD, validation, dedupe, errors
 - Phase 3: Streamlit UI workflows
 - Phase 4: CNN categorizer checkpoint loader + training script + Colab notebook
@@ -26,6 +29,13 @@ Phases 0–9 and 11 implemented. Phase 1 metadata validation is complete. The pr
 - Training: AMP, gradient accumulation, small batches, worker controls, latest-checkpoint recovery and resume added to CNN + Transformer trainers
 - Automation: `scripts/training/` PowerShell scripts for disk check, GPU setup/verify, validation, preprocessing, training, embedding extraction, evaluation, and full pipeline
 - Evaluation: real FITB and CP-AUC scripts implemented (skip incomplete items, no fabricated metrics)
+- Catalog tooling: resumable downloader, adapter/preparation, pseudo-outfit builder, weak-supervision evaluator, and end-to-end pipeline script
+- Data quality: splits now keyed on image content hash; 259 duplicate-image groups (591 items) that crossed splits regrouped to **0** spanning groups (train 31,070 / val 3,927 / test 3,839)
+- CNN categorizer retrained on the corrected tree; **held-out 98.41% accuracy**, 0 image-hash overlap with train/val; per-class/confusion metrics in `evaluation/results/categorizer_test.json`
+- Compatibility architecture fixed (masked mean+std pooling + gated cross-attention); **held-out ROC AUC 0.833 / accuracy 76.1%**, above random 0.486, rule 0.466, CLIP cosine 0.565, logistic regression 0.685
+- Ablation + baselines report in `evaluation/results/compatibility_baselines.json`; regression tests for architecture, padding invariance and checkpoint round-trip
+- Backend e2e: owned-wardrobe-only recommendations, `score_source=transformer+context`, weather/occasion conditioning, 12/12 auto-categorization
+- Weather/occasion ablation: deterministic 20-item held-out catalog fixture (`evaluation/results/ablation.json`), `status=PASSED`, `weather_effect` (`topk_set_overlap=0.0`, `top1_changed=true`, `mean_score_delta=-0.1484`), `occasion_effect` (`mean_score_delta=+0.0333`), `combined_effect` (`topk_set_overlap=0.0`, `top1_changed=true`, `mean_score_delta=-0.1766`)
 
 ## Prepared Training Notebooks
 - `training/notebooks/01_cnn_categorizer_training.ipynb`
@@ -34,11 +44,12 @@ Phases 0–9 and 11 implemented. Phase 1 metadata validation is complete. The pr
 - `training/notebooks/README.md` (run order and prerequisites)
 
 ## Blocked / Remaining
-- Replacement image dataset is pending from the user. Metadata/splits remain in `datasets/polyvore/` (gitignored), but no image root is currently configured, so preprocessing, embeddings, training and real evaluations cannot proceed.
-- Phase 10: real FITB/CP-AUC metrics require a validated image root, trained compatibility checkpoint + CLIP embeddings; ablation requires a fixed wardrobe fixture; qualitative ratings require a real user session. No fabricated metrics.
+- Polyvore FITB/CP-AUC: official Polyvore images are still absent; the catalog item ids do not match Polyvore, and the catalog has no outfit/compatibility labels. These benchmarks stay **PENDING/BLOCKED**.
+- Qualitative ratings require a real user session. No fabricated metrics.
+- Outerwear categorization recall is low (0.46) because the class has few unique images.
 
 ## Latest Checkpoint
-2026-12-04: Re-PolyVore-specific work removed (adapter, hard-linked dataset, derived manifests, unverified checkpoints). Dataset-agnostic GPU training/evaluation tooling retained. Tests re-run after cleanup; results in `TEST_REPORT.md`. Awaiting the replacement dataset path. Backend + frontend previously launched successfully (`/health` 200, frontend HTTP 200).
+2026-12-05: Retrained categorizer (held-out 98.41%, 0 hash leakage) and compatibility (held-out AUC 0.833) on leak-free splits; produced baselines/ablation and categorizer evaluation reports; verified backend inference end-to-end; 41 tests pass. Polyvore FITB/CP remain blocked.
 
 ## Notes
 - D:\Major untouched. PROJECT_PLAN.md immutable. Deviations/blockers in DECISIONS.md.

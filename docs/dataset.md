@@ -1,6 +1,52 @@
 # Dataset Preparation (Phase 1)
 
+## Fashion Product Catalog (replacement dataset, integrated 2026-12-04)
+
+**User-supplied source:** https://huggingface.co/datasets/ashraq/fashion-product-images-small - a mirror of Kaggle `paramaggarwal/fashion-product-images-small` (44,072 Myntra catalog products).
+
+**Images actually used:** https://huggingface.co/datasets/benitomartin/fashion-product-images-small-384x512 - the same 44,072 rows with 384x512 JPEG images instead of 60x80. This derivative was chosen because 60x80 is too small for ResNet18/CLIP training. Recorded in `DECISIONS.md`.
+
+**What this dataset provides:** product photographs plus `gender`, `masterCategory`, `subCategory`, `articleType`, `baseColour`, `season`, `year`, `usage`, `productDisplayName`.
+
+**What it does NOT provide:** outfits, item pairings, compatibility labels, or FITB questions. It is a catalog, not an outfit benchmark. Therefore:
+- The CNN categorizer and CLIP embeddings can be trained/extracted from real images.
+- The Transformer compatibility model can only be trained on **weakly supervised pseudo-outfits** (see below).
+- Polyvore FITB / CP-AUC metrics remain unavailable. Pseudo-outfit metrics are reported separately with an explicit `PSEUDO_OUTFIT_WEAK_SUPERVISION` label.
+
+### Download and preparation
+
+```powershell
+# Resumable download of five parquet shards (~2.0 GB) into datasets/fashion_product/raw_384
+.\.venv\Scripts\python.exe -m training.download_fashion_products
+
+# Extract images, map categories, write metadata + ImageFolder tree + pseudo-outfits
+.\scripts\training\03_prepare_fashion_products.ps1
+```
+
+Generated (gitignored):
+
+| Path | Contents |
+|------|----------|
+| `datasets/fashion_product/raw_384/` | Raw parquet shards |
+| `datasets/fashion_product/images/<id>.jpg` | Extracted real catalog images |
+| `datasets/fashion_product/items.jsonl` | Per-item metadata, mapped category, item-level split |
+| `datasets/fashion_product/summary.json` | Honest counts (kept/skipped/corrupt, categories, splits) |
+| `datasets/fashion_product/categorizer/{train,val}/<Category>/` | ImageFolder tree (hard links) |
+| `datasets/processed/compatibility_{train,val,test}.jsonl` | Weakly supervised pseudo-outfits |
+| `datasets/processed/available_item_ids.json` | IDs with extracted images |
+
+### Category mapping
+
+`training/prepare_fashion_products.py` maps `articleType` to Tops / Bottoms / Shoes / Outerwear / Accessories. Non-fashion masters (Personal Care, Free Items, Sporting Goods, Home) and one-piece/unsupported articles (Dresses, Sarees, innerwear, nightwear, swimwear, accessories for shoes, etc.) are skipped and counted in `summary.json` - they are not silently relabelled.
+
+### Pseudo-outfit weak supervision
+
+`training/build_pseudo_outfits.py` composes positive outfits from real catalog items sharing gender family and usage, with a Tops+Bottoms+Shoes composition (optional Outerwear/Accessories). Negatives keep the identical category composition but replace one item with a same-category item from a different gender family or usage. Splits are assigned from the **image content hash** (`training/prepare_fashion_products.py`; repair with `training/regroup_splits_by_image.py`), so neither item ids nor byte-identical images appear in two splits. `split_dedupe_audit.json` records `groups_spanning_splits: 0`. These labels are heuristic, not human-curated.
+
+Evaluate with `scripts/training/09_evaluate_pseudo.ps1`. The report is written to `evaluation/results/pseudo_outfits.json` and must never be presented as a Polyvore benchmark.
+
 ## Polyvore Outfits Dataset (Verified Sources)
+
 
 **Primary source:** https://github.com/xthan/polyvore-dataset — Apache-2.0 license — dataset used in the ACM MM'17 paper *"Learning Fashion Compatibility with Bidirectional LSTMs"* (Han et al., 2017), [paper](https://arxiv.org/pdf/1707.05691.pdf).
 
@@ -9,7 +55,9 @@
 - Original images (Kaggle): https://www.kaggle.com/datasets/dnepozitek/maryland-polyvore-images/data
 - Code repository: https://github.com/xthan/polyvore
 
-**Status (2026-12-04):** Metadata/splits are in `datasets/polyvore/` (gitignored). The previously supplied Re-PolyVore image mirror was removed at the user's request because it was too large. A different image dataset will be supplied by the user. Until it is placed and validated, image-level checks and real model evaluation remain **PENDING**, not fabricated.
+**Status (2026-12-05):** Metadata/splits are in `datasets/polyvore/` (gitignored). The previously supplied Re-PolyVore image mirror was removed at the user's request because it was too large, and no official Kaggle images are present. Polyvore FITB/CP-AUC therefore remain **BLOCKED**.
+
+**Genuine-data feasibility (Task 4):** official Polyvore images (Kaggle, account/auth) are the only clean path; third-party re-hosted "Polyvore" mirrors have unclear licensing and many dead URLs and are not used. Catalog item ids do not match Polyvore ids, so catalog embeddings cannot substitute. Alternative datasets (Fashionpedia, DeepFashion, FashionGen) have attributes/segmentation but no human-curated outfit-compatibility labels. To unblock, place legally obtained images at `datasets/polyvore/images/` keyed by official item ids; `evaluation/evaluate_fitb.py` and `evaluate_cp_auc.py` then run unchanged, skipping and counting incomplete items.
 
 ## Download Instructions
 

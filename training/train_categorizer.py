@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import sys
 from contextlib import nullcontext
@@ -43,16 +44,29 @@ def set_seed(seed: int = 42) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def build_model(backbone: str, num_classes: int) -> nn.Module:
+def build_model(backbone: str, num_classes: int, unfreeze: str = "last") -> nn.Module:
     if backbone == "mobilenet_v2":
         model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.DEFAULT)
-        for p in model.features.parameters():
+        for p in model.parameters():
             p.requires_grad = False
+        if unfreeze == "all":
+            for p in model.parameters():
+                p.requires_grad = True
+        elif unfreeze == "last":
+            for block in list(model.features)[-4:]:
+                for p in block.parameters():
+                    p.requires_grad = True
         model.classifier[1] = nn.Linear(model.classifier[1].in_features, num_classes)
         return model
     model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
     for p in model.parameters():
         p.requires_grad = False
+    if unfreeze == "all":
+        for p in model.parameters():
+            p.requires_grad = True
+    elif unfreeze == "last":
+        for p in model.layer4.parameters():
+            p.requires_grad = True
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     return model
 
@@ -80,6 +94,24 @@ def save_checkpoint(path: Path, payload: dict) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     torch.save(payload, tmp)
     tmp.replace(path)
+
+
+def canonicalize_classes(dataset) -> None:
+    """Reorder an ImageFolder's classes/targets to match CATEGORIES.
+
+    ``ImageFolder`` assigns class indices alphabetically, which would put
+    Accessories at index 0. The API decodes logits in CATEGORIES order, so the
+    dataset targets must be remapped or every prediction is mislabeled.
+    """
+    if dataset.classes == CATEGORIES:
+        return
+    old_order = [dataset.class_to_idx[name] for name in CATEGORIES]
+    remap = {old: new for new, old in enumerate(old_order)}
+    dataset.classes = list(CATEGORIES)
+    dataset.class_to_idx = {name: i for i, name in enumerate(CATEGORIES)}
+    dataset.samples = [(path, remap[target]) for path, target in dataset.samples]
+    dataset.imgs = dataset.samples
+    dataset.targets = [target for _, target in dataset.samples]
 
 
 def limit_dataset(dataset, max_per_class: int, max_total: int, seed: int):
@@ -122,6 +154,12 @@ def main() -> None:
     parser.add_argument("--data-root", required=True, help="ImageFolder root with train/ and val/")
     parser.add_argument("--output", default="backend/checkpoints/categorizer.pt")
     parser.add_argument("--backbone", choices=["resnet18", "mobilenet_v2"], default="resnet18")
+    parser.add_argument(
+        "--unfreeze",
+        choices=["none", "last", "all"],
+        default="last",
+        help="Which pretrained weights to fine-tune (default: last block)",
+    )
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=8, help="Small default for 4 GB VRAM")
     parser.add_argument("--accum-steps", type=int, default=2, help="Gradient accumulation steps")
@@ -175,6 +213,10 @@ def main() -> None:
         raise ValueError(f"Missing category folders in train/: {missing}")
     if sorted(train_ds.classes) != sorted(CATEGORIES):
         raise ValueError(f"train classes {train_ds.classes} do not match {CATEGORIES}")
+    if sorted(val_ds.classes) != sorted(CATEGORIES):
+        raise ValueError(f"val classes {val_ds.classes} do not match {CATEGORIES}")
+    canonicalize_classes(train_ds)
+    canonicalize_classes(val_ds)
 
     train_ds = limit_dataset(train_ds, args.max_per_class, args.max_train_samples, args.seed)
     val_ds = limit_dataset(val_ds, args.max_per_class, args.max_val_samples, args.seed + 1)
@@ -186,7 +228,7 @@ def main() -> None:
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, **loader_kwargs)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, **loader_kwargs)
 
-    model = build_model(args.backbone, len(CATEGORIES)).to(device)
+    model = build_model(args.backbone, len(CATEGORIES), args.unfreeze).to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.Adam(params, lr=args.lr)
     criterion = nn.CrossEntropyLoss()
@@ -225,7 +267,9 @@ def main() -> None:
 
     config = {
         "categories": CATEGORIES,
+        "class_to_idx": {name: i for i, name in enumerate(CATEGORIES)},
         "backbone": args.backbone,
+        "unfreeze": args.unfreeze,
         "seed": args.seed,
         "batch_size": args.batch_size,
         "accum_steps": args.accum_steps,
@@ -296,3 +340,9 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # Windows + Python 3.15 + CUDA can fault during interpreter teardown after
+    # a completed run. Flush output and exit cleanly; checkpoints are already
+    # written, so this does not hide training failures (those raise earlier).
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

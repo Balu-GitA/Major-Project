@@ -1,0 +1,14 @@
+{
+  "evaluation": "CP_AUC",
+  "status": "PENDING",
+  "date": "2026-11-29T15:27:30.450812+00:00",
+  "dataset": "datasets\\polyvore",
+  "checkpoint": "backend\\checkpoints\\compatibility.pt",
+  "split": "test",
+  "metrics": null,
+  "blockers": [
+    "Dataset not found: datasets\\polyvore",
+    "Checkpoint not found: backend\\checkpoints\\compatibility.pt"
+  ],
+  "note": "No fabricated metrics. Implement/run full CP-AUC scoring after dataset and trained checkpoint are available."
+}

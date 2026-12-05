@@ -1,0 +1,21 @@
+{
+  "evaluation": "PSEUDO_OUTFIT_WEAK_SUPERVISION",
+  "status": "PASSED",
+  "label_source": "heuristic pseudo-outfits from catalog metadata",
+  "warning": "Not Polyvore FITB/CP-AUC. Labels are rule-generated, not human-curated. Report as a weak-supervision sanity check only.",
+  "date": "2026-12-05T05:04:06.576466+00:00",
+  "records": "datasets\\processed\\compatibility_test.jsonl",
+  "embeddings": "datasets\\processed\\embeddings.jsonl",
+  "checkpoint": "backend\\checkpoints\\compatibility.pt",
+  "metrics": {
+    "roc_auc": 0.832816,
+    "accuracy_at_0_5": 0.7606666666666667,
+    "mean_positive_score": 0.6802781333932653,
+    "mean_negative_score": 0.23635789004389274,
+    "positives": 1500,
+    "negatives": 1500
+  },
+  "blockers": [],
+  "scored": 3000,
+  "skipped": 0
+}

@@ -1,0 +1,21 @@
+{
+  "evaluation": "PSEUDO_OUTFIT_WEAK_SUPERVISION",
+  "status": "PASSED",
+  "label_source": "heuristic pseudo-outfits from catalog metadata",
+  "warning": "Not Polyvore FITB/CP-AUC. Labels are rule-generated, not human-curated. Report as a weak-supervision sanity check only.",
+  "date": "2026-12-05T04:54:22.594656+00:00",
+  "records": "datasets\\processed\\compatibility_test.jsonl",
+  "embeddings": "datasets\\processed\\embeddings.jsonl",
+  "checkpoint": "datasets\\fashion_product\\_smoke_full\\compat_v2_smoke.pt",
+  "metrics": {
+    "roc_auc": 0.8144175555555555,
+    "accuracy_at_0_5": 0.7473333333333333,
+    "mean_positive_score": 0.6843096748297103,
+    "mean_negative_score": 0.3032028376273035,
+    "positives": 1500,
+    "negatives": 1500
+  },
+  "blockers": [],
+  "scored": 3000,
+  "skipped": 0
+}

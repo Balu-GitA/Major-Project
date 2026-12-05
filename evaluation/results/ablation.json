@@ -1,0 +1,175 @@
+{
+  "evaluation": "ablation_weather_occasion",
+  "status": "PASSED",
+  "date": "2026-12-05T05:30:43.110934+00:00",
+  "wardrobe": "catalog_test_fixture_20",
+  "checkpoint": "backend\\checkpoints\\compatibility.pt",
+  "conditions": [
+    "baseline",
+    "winter_weather",
+    "formal_occasion",
+    "combined"
+  ],
+  "metrics": {
+    "weather_effect": {
+      "topk_set_overlap": 0.0,
+      "top1_changed": true,
+      "mean_score_delta": -0.14839999999999998
+    },
+    "occasion_effect": {
+      "topk_set_overlap": 1.0,
+      "top1_changed": false,
+      "mean_score_delta": 0.033299999999999996
+    },
+    "combined_effect": {
+      "topk_set_overlap": 0.0,
+      "top1_changed": true,
+      "mean_score_delta": -0.17657999999999985
+    }
+  },
+  "blockers": [],
+  "wardrobe_items": 20,
+  "items_with_embeddings": 20,
+  "runs": {
+    "baseline": {
+      "count": 3,
+      "scores": [
+        0.7283,
+        0.7146,
+        0.6817
+      ],
+      "mean_score": 0.7082,
+      "score_sources": {
+        "transformer+context": 3
+      },
+      "signatures": [
+        [
+          1,
+          6,
+          10
+        ],
+        [
+          1,
+          6,
+          20
+        ],
+        [
+          1,
+          6,
+          13
+        ]
+      ]
+    },
+    "winter_weather": {
+      "count": 5,
+      "scores": [
+        0.8665,
+        0.86,
+        0.8585,
+        0.8491,
+        0.8489
+      ],
+      "mean_score": 0.8566,
+      "score_sources": {
+        "transformer+context": 5
+      },
+      "signatures": [
+        [
+          4,
+          9,
+          18
+        ],
+        [
+          4,
+          9,
+          12
+        ],
+        [
+          4,
+          9,
+          11
+        ],
+        [
+          3,
+          9,
+          18
+        ],
+        [
+          3,
+          9,
+          12
+        ]
+      ]
+    },
+    "formal_occasion": {
+      "count": 3,
+      "scores": [
+        0.695,
+        0.6813,
+        0.6484
+      ],
+      "mean_score": 0.6749,
+      "score_sources": {
+        "transformer+context": 3
+      },
+      "signatures": [
+        [
+          1,
+          6,
+          10
+        ],
+        [
+          1,
+          6,
+          20
+        ],
+        [
+          1,
+          6,
+          13
+        ]
+      ]
+    },
+    "combined": {
+      "count": 5,
+      "scores": [
+        0.8906,
+        0.8899,
+        0.8868,
+        0.8784,
+        0.8782
+      ],
+      "mean_score": 0.8847799999999999,
+      "score_sources": {
+        "transformer+context": 5
+      },
+      "signatures": [
+        [
+          5,
+          9,
+          11
+        ],
+        [
+          5,
+          9,
+          18
+        ],
+        [
+          2,
+          9,
+          11
+        ],
+        [
+          2,
+          7,
+          11
+        ],
+        [
+          5,
+          7,
+          11
+        ]
+      ]
+    }
+  }
+}

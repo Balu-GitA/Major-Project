@@ -6,7 +6,7 @@ param(
     [switch]$SkipGpuCheck
 )
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $here = $PSScriptRoot
 
 & (Join-Path $here "00_check_disk.ps1")

@@ -18,6 +18,8 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, List, Optional, Set
@@ -217,3 +219,6 @@ def _write_record(f, path: Path, item_id: str, vec: np.ndarray) -> None:
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

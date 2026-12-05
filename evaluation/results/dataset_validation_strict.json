@@ -1,0 +1,76 @@
+{
+  "status": "FAILED",
+  "generated_at": "2026-11-30T16:49:59.383819+00:00",
+  "root": "datasets\\polyvore",
+  "metadata_files": {
+    "category_id.txt": "category_id.txt",
+    "train": "train_no_dup.json",
+    "valid": "valid_no_dup.json",
+    "test": "test_no_dup.json",
+    "fitb": "fill_in_blank_test.json",
+    "cp": "fashion_compatibility_prediction.txt"
+  },
+  "split_counts": {
+    "train": {
+      "outfits": 17315,
+      "items": 114550
+    },
+    "valid": {
+      "outfits": 1495,
+      "items": 9008
+    },
+    "test": {
+      "outfits": 3076,
+      "items": 18471
+    }
+  },
+  "category_mapping": {
+    "known_category_ids": 380,
+    "counts": {
+      "Tops": 19640,
+      "Bottoms": 14325,
+      "Shoes": 20208,
+      "Outerwear": 8529,
+      "Accessories": 39796,
+      "Other": 39531,
+      "Skip": 0
+    },
+    "unknown_category_ids": {}
+  },
+  "fitb": {
+    "questions": 3076,
+    "unknown_references": 133,
+    "bad_blank_position": 0,
+    "wrong_answer_set": 0
+  },
+  "compatibility": {
+    "samples": 7076,
+    "label_counts": {
+      "1": 3076,
+      "0": 4000
+    },
+    "unknown_references": 133
+  },
+  "leakage": {
+    "duplicate_item_ids": 0,
+    "duplicate_set_ids": 0
+  },
+  "images": {
+    "status": "SKIPPED_NO_IMAGE_ROOT",
+    "image_root": "datasets\\polyvore\\images",
+    "expected_items": 142029,
+    "found": 0,
+    "missing": 0,
+    "corrupted": 0,
+    "missing_examples": [],
+    "corrupt_examples": []
+  },
+  "errors": [
+    "FITB references unknown item IDs: 133",
+    "CP references unknown item IDs: 133",
+    "--require-images set but images directory not found: datasets\\polyvore\\images"
+  ],
+  "warnings": [
+    "images directory not found: datasets\\polyvore\\images; image integrity not verified"
+  ]
+}

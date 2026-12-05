@@ -1,0 +1,15 @@
+{
+  "evaluation": "ablation_weather_occasion",
+  "status": "PENDING",
+  "date": "2026-11-29T15:27:30.554343+00:00",
+  "wardrobe": null,
+  "conditions": [
+    "with_weather_occasion",
+    "without_weather_occasion"
+  ],
+  "metrics": null,
+  "blockers": [
+    "No wardrobe fixture/DB provided for reproducible ablation run."
+  ],
+  "note": "No fabricated metrics. Run with a fixed wardrobe fixture and record actual recommendation/score differences."
+}

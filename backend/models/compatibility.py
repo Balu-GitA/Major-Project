@@ -40,10 +40,24 @@ class OutfitCompatibilityModel(nn.Module):
         dim_feedforward: int = 512,
         dropout: float = 0.1,
         num_categories: int = len(CATEGORIES),
+        pooling: str = "cross",
+        category_scale: float = 1.0,
+        category_init_std: float = 1.0,
+        gate_init: float = 0.0,
     ):
         super().__init__()
+        if pooling not in {"cross", "mean_std", "mean_std_gated_cross"}:
+            raise ValueError(f"Unknown pooling mode: {pooling}")
+        self.pooling = pooling
+        self.category_scale = category_scale
         self.input_proj = nn.Linear(input_dim, d_model)
+        self.input_norm = nn.LayerNorm(d_model) if pooling != "cross" else None
         self.category_emb = nn.Embedding(num_categories, d_model)
+        if category_init_std != 1.0:
+            # A full N(0, 1) category embedding has norm ~sqrt(d_model) and can
+            # overwhelm the projected CLIP signal; the improved architecture
+            # uses a small initialization instead.
+            nn.init.normal_(self.category_emb.weight, std=category_init_std)
         encoder_layer = nn.TransformerEncoderLayer(
             d_model=d_model,
             nhead=nhead,
@@ -58,8 +72,18 @@ class OutfitCompatibilityModel(nn.Module):
             embed_dim=d_model, num_heads=nhead, dropout=dropout, batch_first=True
         )
         self.norm = nn.LayerNorm(d_model)
+        head_dim = d_model
+        if pooling in {"mean_std", "mean_std_gated_cross"}:
+            head_dim = 2 * d_model
+        if pooling == "mean_std_gated_cross":
+            head_dim += d_model
+        self.gate = (
+            nn.Parameter(torch.tensor(float(gate_init)))
+            if pooling == "mean_std_gated_cross"
+            else None
+        )
         self.head = nn.Sequential(
-            nn.Linear(d_model, 128),
+            nn.Linear(head_dim, 128),
             nn.ReLU(),
             nn.Dropout(dropout),
             nn.Linear(128, 1),
@@ -71,13 +95,33 @@ class OutfitCompatibilityModel(nn.Module):
         category_ids: torch.Tensor,  # (B, N)
         mask: Optional[torch.Tensor] = None,  # (B, N) True for padding
     ) -> torch.Tensor:
-        x = self.input_proj(item_embeddings) + self.category_emb(category_ids)
+        if mask is None:
+            mask = torch.zeros(item_embeddings.shape[:2], dtype=torch.bool, device=item_embeddings.device)
+        x = self.input_proj(item_embeddings)
+        if self.input_norm is not None:
+            x = self.input_norm(x)
+        x = x + self.category_emb(category_ids) * self.category_scale
         x = self.encoder(x, src_key_padding_mask=mask)
         bsz = x.size(0)
-        q = self.outfit_query.expand(bsz, -1, -1)
-        attn_out, _ = self.cross_attn(q, x, x, key_padding_mask=mask, need_weights=False)
-        outfit = self.norm(attn_out.squeeze(1))
-        logits = self.head(outfit).squeeze(-1)
+
+        if self.pooling == "cross":
+            q = self.outfit_query.expand(bsz, -1, -1)
+            attn_out, _ = self.cross_attn(q, x, x, key_padding_mask=mask, need_weights=False)
+            pooled = self.norm(attn_out.squeeze(1))
+        else:
+            valid = (~mask).float().unsqueeze(-1)
+            mean = (x * valid).sum(dim=1) / valid.sum(dim=1).clamp(min=1.0)
+            variance = (((x - mean.unsqueeze(1)) ** 2) * valid).sum(dim=1) / valid.sum(dim=1).clamp(min=1.0)
+            std = (variance + 1e-6).sqrt()
+            parts = [mean, std]
+            if self.pooling == "mean_std_gated_cross":
+                q = self.outfit_query.expand(bsz, -1, -1)
+                attn_out, _ = self.cross_attn(q, x, x, key_padding_mask=mask, need_weights=False)
+                cross = self.norm(attn_out.squeeze(1))
+                parts.append(self.gate * cross)
+            pooled = torch.cat(parts, dim=-1)
+
+        logits = self.head(pooled).squeeze(-1)
         return torch.sigmoid(logits)
 
 
@@ -112,6 +156,10 @@ class CompatibilityModel:
                     num_layers=cfg.get("num_layers", 2),
                     dim_feedforward=cfg.get("dim_feedforward", 512),
                     dropout=cfg.get("dropout", 0.1),
+                    pooling=cfg.get("pooling", "cross"),
+                    category_scale=cfg.get("category_scale", 1.0),
+                    category_init_std=cfg.get("category_init_std", 1.0),
+                    gate_init=cfg.get("gate_init", 0.0),
                 )
                 state = payload.get("model_state_dict", payload)
                 model.load_state_dict(state)
@@ -135,7 +183,7 @@ class CompatibilityModel:
             self.load()
         if not self.loaded or self.model is None:
             return None
-        if not item_embeddings:
+        if item_embeddings is None or len(item_embeddings) == 0:
             return None
         try:
             emb = torch.tensor(np.stack(item_embeddings), dtype=torch.float32).unsqueeze(0).to(self.device)

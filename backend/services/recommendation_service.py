@@ -125,9 +125,13 @@ class RecommendationService:
         candidates = candidates[:60]
         filter_by_occasion(candidates, occasion)
 
+        # Ensure the checkpoint load is attempted once so status reporting is
+        # accurate even when no candidate can be scored.
+        compatibility_model.load()
+        model_loaded = compatibility_model.is_loaded()
+
         # Score candidates
         scored: List[Dict] = []
-        model_loaded = compatibility_model.is_loaded() or compatibility_model.load_error is None
         for c in candidates:
             items = c["items"]
             embeddings = [it.get("embedding") for it in items]
@@ -187,7 +191,7 @@ class RecommendationService:
         return {
             "recommendations": results,
             "weather_context": weather.summary,
-            "model_loaded": compatibility_model.is_loaded(),
+            "model_loaded": model_loaded,
             "model_error": compatibility_model.load_error,
         }
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import random
 import sys
 from contextlib import nullcontext
@@ -29,6 +30,7 @@ from typing import Optional
 
 import numpy as np
 import torch
+from sklearn.metrics import roc_auc_score
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
@@ -42,6 +44,10 @@ DEFAULT_CONFIG = {
     "num_layers": 2,
     "dim_feedforward": 512,
     "dropout": 0.1,
+    "pooling": "mean_std_gated_cross",
+    "category_scale": 0.1,
+    "category_init_std": 0.02,
+    "gate_init": 0.0,
 }
 
 
@@ -178,7 +184,7 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=16, help="Small default for 4 GB VRAM")
     parser.add_argument("--accum-steps", type=int, default=2)
-    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--num-workers", type=int, default=0 if sys.platform == "win32" else 2, help="Windows defaults to 0 to avoid spawn worker failures")
@@ -190,6 +196,16 @@ def main() -> None:
     parser.add_argument("--allow-missing-embeddings", action="store_true")
     parser.add_argument("--resume", default=None, help="Checkpoint to resume (.latest.pt by default)")
     parser.add_argument("--save-every", type=int, default=1)
+    parser.add_argument(
+        "--pooling",
+        choices=["cross", "mean_std", "mean_std_gated_cross"],
+        default="mean_std_gated_cross",
+        help="Outfit pooling: cross-attention only, mean+std, or gated mean+std+cross",
+    )
+    parser.add_argument("--category-scale", type=float, default=0.1)
+    parser.add_argument("--category-init-std", type=float, default=0.02)
+    parser.add_argument("--gate-init", type=float, default=0.0)
+    parser.add_argument("--patience", type=int, default=4, help="Early-stop epochs without val-AUC improvement")
     amp_group = parser.add_mutually_exclusive_group()
     amp_group.add_argument("--amp", dest="amp", action="store_true", default=True)
     amp_group.add_argument("--no-amp", dest="amp", action="store_false")
@@ -241,6 +257,14 @@ def main() -> None:
     val_loader = DataLoader(val_ds, shuffle=False, **loader_kwargs)
 
     config = dict(DEFAULT_CONFIG)
+    config.update(
+        {
+            "pooling": args.pooling,
+            "category_scale": args.category_scale,
+            "category_init_std": args.category_init_std,
+            "gate_init": args.gate_init,
+        }
+    )
     model = OutfitCompatibilityModel(**config).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     criterion = nn.BCELoss()
@@ -249,8 +273,10 @@ def main() -> None:
     latest = out.with_name(out.stem + ".latest.pt")
     start_epoch = 1
     best_val = float("inf")
+    best_auc = -1.0
     best_state: Optional[dict] = None
     history: list[dict] = []
+    stale_epochs = 0
 
     resume_path = Path(args.resume) if args.resume else (latest if latest.exists() else out)
     if resume_path.exists():
@@ -269,6 +295,7 @@ def main() -> None:
                 pass
         start_epoch = int(payload.get("epoch", 0)) + 1
         best_val = float(payload.get("best_val_loss", float("inf")))
+        best_auc = float(payload.get("best_val_auc", -1.0))
         best_state = payload.get("best_state")
         history = list(payload.get("history", []))
         print(f"Resumed from {resume_path} at epoch {start_epoch}")
@@ -300,7 +327,9 @@ def main() -> None:
             y = y.to(device, non_blocking=True)
             with amp_context(use_amp):
                 pred = model(emb, cat, mask)
-                loss = criterion(pred.float(), y)
+            # BCE with a sigmoid output is not autocast-safe; compute the loss
+            # in fp32 outside the autocast region.
+            loss = criterion(pred.float(), y)
             running += loss.item() * y.size(0)
             seen += y.size(0)
             scaler.scale(loss / args.accum_steps).backward()
@@ -313,6 +342,8 @@ def main() -> None:
         model.eval()
         val_loss = 0.0
         n = 0
+        val_predictions = []
+        val_labels = []
         with torch.inference_mode():
             for emb, cat, mask, y in val_loader:
                 emb = emb.to(device, non_blocking=True)
@@ -321,27 +352,43 @@ def main() -> None:
                 y = y.to(device, non_blocking=True)
                 with amp_context(use_amp):
                     pred = model(emb, cat, mask)
-                    loss = criterion(pred.float(), y)
+                loss = criterion(pred.float(), y)
                 val_loss += loss.item() * y.size(0)
                 n += y.size(0)
+                val_predictions.append(pred.detach().float().cpu().numpy())
+                val_labels.append(y.detach().cpu().numpy())
         val_loss /= max(n, 1)
+        val_pred = np.concatenate(val_predictions)
+        val_true = np.concatenate(val_labels)
+        val_acc = float(((val_pred >= 0.5) == val_true).mean())
+        val_auc = float(roc_auc_score(val_true, val_pred))
         history.append({
             "epoch": epoch,
             "train_loss": train_loss,
             "val_loss": val_loss,
+            "val_acc": val_acc,
+            "val_auc": val_auc,
         })
-        print(f"epoch {epoch}/{args.epochs}: train_loss={train_loss:.4f} val_loss={val_loss:.4f}")
+        print(
+            f"epoch {epoch}/{args.epochs}: train_loss={train_loss:.4f} "
+            f"val_loss={val_loss:.4f} val_acc={val_acc:.4f} val_auc={val_auc:.4f}"
+        )
 
-        improved = val_loss < best_val
+        improved = val_auc > best_auc
         if improved:
+            best_auc = val_auc
             best_val = val_loss
             best_state = cpu_state(model)
+            stale_epochs = 0
+        else:
+            stale_epochs += 1
         latest_payload = {
             "model_state_dict": cpu_state(model),
             "optimizer_state_dict": opt.state_dict(),
             "scaler_state_dict": scaler.state_dict(),
             "epoch": epoch,
             "best_val_loss": best_val,
+            "best_val_auc": best_auc,
             "best_state": best_state,
             "history": history,
             "config": config,
@@ -354,16 +401,23 @@ def main() -> None:
             "model_state_dict": best_state,
             "config": config,
             "best_val_loss": best_val,
+            "best_val_auc": best_auc,
             "history": history,
             "epoch": epoch,
             "seed": args.seed,
             "categories": CATEGORIES,
             **{k: v for k, v in run_config.items() if k not in config},
         })
+        if args.patience > 0 and stale_epochs >= args.patience:
+            print(f"Early stopping after {stale_epochs} epochs without val-AUC improvement")
+            break
 
-    print(f"Saved {out} (best_val_loss={best_val:.4f})")
+    print(f"Saved {out} (best_val_loss={best_val:.4f} best_val_auc={best_auc:.4f})")
     print(f"Latest recovery checkpoint: {latest}")
 
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)

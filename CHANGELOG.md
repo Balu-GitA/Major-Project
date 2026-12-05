@@ -83,3 +83,50 @@
 ### Status
 - Replacement image dataset **PENDING** from the user; preprocessing, embeddings, training and real metrics are blocked until it is supplied and validated.
 - Tests re-run after cleanup (see `TEST_REPORT.md`).
+
+## [0.8.0] - 2026-12-04 - Fashion-Product Catalog Integration
+### Added
+- `training/download_fashion_products.py`: resumable, size-verified downloader for the 384x512 catalog shards (~2.03 GB)
+- `training/prepare_fashion_products.py`: extracts real catalog images, maps article types to the five wardrobe categories, writes item metadata and an ImageFolder train/val tree
+- `training/build_pseudo_outfits.py`: weakly supervised pseudo-outfits (same gender family + usage, category-identical negatives via gender/usage replacement)
+- `evaluation/evaluate_pseudo_outfits.py`: scores held-out pseudo-outfits and labels results `PSEUDO_OUTFIT_WEAK_SUPERVISION`
+- `scripts/training/03_prepare_fashion_products.ps1`, `09_evaluate_pseudo.ps1`, `run_fashion_products.ps1`
+- `tests/test_fashion_products.py`: mapping, split determinism, negative-composition and pseudo-outfit tests
+- `train_categorizer.py --unfreeze {none,last,all}` for controlled fine-tuning on 4 GB VRAM
+
+### Changed
+- `docs/dataset.md`, `docs/training_guide.md`, `evaluation/README.md`, `README.md` document the catalog, weak supervision, and blocked Polyvore benchmarks
+- Training/evaluation scripts exit cleanly after writing artifacts to avoid the Windows CUDA teardown fault observed on this machine
+
+### Dataset (actual)
+- Source rows: 44,072; wearable items kept: 38,836; corrupt images: 0
+- Tops 15,286 / Bottoms 2,701 / Shoes 9,209 / Outerwear 299 / Accessories 11,341
+- Item-level splits: train 31,081 / val 3,831 / test 3,924
+- Pseudo-outfits: 12,000 train / 1,500 val / 1,500 test positives, each with matched negatives
+
+### Status
+- Catalog checkpoints and weak-supervision metrics are recorded only after actual runs; Polyvore FITB/CP-AUC remain blocked (no official images).
+
+## [0.9.0] - 2026-12-05 - Leak-Free Splits, Fixed Compatibility Head, Verified Metrics
+### Added
+- `training/regroup_splits_by_image.py`: regroups item splits by image content hash, rebuilds the ImageFolder tree, and writes `datasets/fashion_product/split_dedupe_audit.json`
+- `evaluation/evaluate_categorizer.py`: held-out evaluation through the backend `Categorizer.predict` path with per-class metrics, confusion matrix and `--check-image-hashes`
+- `evaluation/compatibility_baselines.py`: diagnostics, cheap baselines, trained MLP/no-cross/cross/improved-cross ablations, mask-invariance and capacity probes
+- `tests/test_split_dedupe.py` and architecture/padding/checkpoint regression tests in `tests/test_models.py`
+
+### Fixed
+- **Split leakage:** splits were hashed from item id, so 259 duplicate-image groups (591 items) crossed boundaries and 64 test images matched training. Splits now hash image content; audit reports `groups_spanning_splits: 0` (train 31,070 / val 3,927 / test 3,839).
+- **Compatibility architecture collapse:** a single cross-attention query with full-scale `N(0,1)` category embeddings produced a constant score (AUC 0.508). The head now uses masked mean+std pooling plus a gate-initialized cross-attention term (`mean_std_gated_cross`, `category_scale=0.1`, `category_init_std=0.02`). Held-out AUC 0.508 -> **0.833**.
+- Categorizer ImageFolder target order canonicalized; checkpoints store `class_to_idx` and the backend decodes in that order.
+- `recommendation_service.generate` now attempts a single checkpoint load and reports `model_loaded`/`model_error` accurately even when no candidate can be scored.
+- All `scripts/training/*.ps1` resolved the repo root one level too shallow (`scripts/` instead of repo root); fixed to `../..`.
+- AMP/BCE incompatibility in the baselines trainer (BCE now computed outside autocast).
+
+### Verified (actual)
+- Categorizer held-out (3,839 items): **98.41% accuracy**, macro F1 0.893, weighted F1 0.984, 0 image-hash overlap with train/val.
+- Compatibility held-out pseudo-outfits: **ROC AUC 0.833 / 76.1% accuracy**, above random 0.486, rule 0.466, CLIP cosine 0.565, logistic regression 0.685; improved cross 0.800 vs legacy cross 0.501 / no-cross 0.515 / MLP 0.641 in the matched 8k ablation.
+- Backend end-to-end: owned-wardrobe-only recommendations, `score_source=transformer+context`, weather/occasion conditioning, 12/12 auto-categorization.
+- Weather/occasion ablation (`evaluation/ablation_study.py --from-catalog`, `evaluation/results/ablation.json`): `status=PASSED` on a 20-item held-out catalog fixture; weather/combined conditioning shifts top-K outfits (`topk_set_overlap=0.0`, `top1_changed=true`) and occasion shifts blended scores (`+0.0333`).
+- Test suite: **41 passed, 4 warnings**.
+- Evaluation reports committed under `evaluation/results/*.json` (datasets, images and `.pt` files remain ignored).
+

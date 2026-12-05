@@ -8,7 +8,7 @@ param(
     [switch]$NoAmp
 )
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $python = Join-Path $repo ".venv-gpu\Scripts\python.exe"
 if (-not (Test-Path $python)) { throw "GPU venv not found: $python" }
 

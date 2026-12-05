@@ -40,9 +40,12 @@ backend/data/*.sqlite3
 # Colab training notebooks are tracked deliverables; only checkpoint junk is ignored.
 .ipynb_checkpoints/
 
-# --- Evaluation results (generated locally) --------------------------------
+# --- Evaluation results ----------------------------------------------------
+# Generated locally, but the small JSON metric reports are tracked so the
+# delivered numbers are reproducible/auditable. Large artifacts stay ignored.
 evaluation/results/*
 !evaluation/results/.gitkeep
+!evaluation/results/*.json
 
 # --- IDE & OS --------------------------------------------------------------
 .idea/

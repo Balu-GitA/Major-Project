@@ -39,6 +39,7 @@ class Categorizer:
         self.model: Optional[nn.Module] = None
         self.loaded = False
         self.load_error: Optional[str] = None
+        self.categories = list(self.CATEGORIES)
         self._lock = Lock()
         self._transform = transforms.Compose(
             [
@@ -63,6 +64,30 @@ class Categorizer:
         model.fc = nn.Linear(in_features, num_classes)
         return model
 
+    @classmethod
+    def _checkpoint_categories(cls, payload: dict) -> Optional[list[str]]:
+        """Resolve the class order used by a checkpoint's output logits.
+
+        New checkpoints store ``class_to_idx``; older ones only store the
+        ``categories`` list. Either way it must be a permutation of the five
+        project categories so logits are decoded correctly.
+        """
+        mapping = payload.get("class_to_idx")
+        if isinstance(mapping, dict) and mapping:
+            ordered: list[Optional[str]] = [None] * len(mapping)
+            for name, idx in mapping.items():
+                if not isinstance(idx, int) or not 0 <= idx < len(ordered):
+                    return None
+                ordered[idx] = name
+            if any(name is None for name in ordered):
+                return None
+            categories = ordered
+        else:
+            categories = payload.get("categories")
+        if not isinstance(categories, list) or sorted(categories) != sorted(cls.CATEGORIES):
+            return None
+        return list(categories)
+
     def load(self) -> None:
         """Load a trained checkpoint. Safe to call multiple times."""
         with self._lock:
@@ -78,10 +103,10 @@ class Categorizer:
             try:
                 payload = torch.load(self.checkpoint_path, map_location=self.device)
                 backbone = payload.get("backbone", self.backbone_name)
-                categories = payload.get("categories", self.CATEGORIES)
-                if categories != self.CATEGORIES:
+                categories = self._checkpoint_categories(payload)
+                if categories is None:
                     self.load_error = (
-                        f"Checkpoint categories {categories} do not match expected {self.CATEGORIES}"
+                        f"Checkpoint category order could not be resolved from {self.checkpoint_path}"
                     )
                     return
                 model = self._build_model(backbone, len(categories))
@@ -91,6 +116,7 @@ class Categorizer:
                 model.eval()
                 self.model = model
                 self.backbone_name = backbone
+                self.categories = categories
                 self.loaded = True
                 self.load_error = None
             except Exception as exc:  # noqa: BLE001
@@ -111,7 +137,7 @@ class Categorizer:
                 logits = self.model(tensor)
                 probs = torch.softmax(logits, dim=1)[0]
                 conf, idx = torch.max(probs, dim=0)
-            return self.CATEGORIES[int(idx.item())], float(conf.item())
+            return self.categories[int(idx.item())], float(conf.item())
         except Exception:  # noqa: BLE001
             return None, None
 
@@ -124,7 +150,7 @@ class Categorizer:
             "backbone": self.backbone_name,
             "device": str(self.device),
             "checkpoint": str(self.checkpoint_path) if self.checkpoint_path else None,
-            "categories": self.CATEGORIES,
+            "categories": self.categories,
             "error": self.load_error,
         }
 

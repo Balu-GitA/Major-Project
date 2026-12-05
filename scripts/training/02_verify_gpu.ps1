@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 param([switch]$SkipClip)
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $python = Join-Path $repo ".venv-gpu\Scripts\python.exe"
 if (-not (Test-Path $python)) { throw "GPU venv not found: $python. Run 01_setup_gpu_env.ps1 first." }
 

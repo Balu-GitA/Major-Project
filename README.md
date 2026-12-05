@@ -7,8 +7,10 @@ https://github.com/Balu-GitA/Major-Project
 
 ## Status (honest)
 - Phases 0–9 and 11: implemented; Phase 1 complete after metadata validation.
-- Polyvore metadata/splits downloaded locally; Kaggle images are **not** downloaded (account/auth required), so image validation is SKIPPED.
-- Phase 10 (FITB/CP-AUC/ablation/qualitative): **PENDING/BLOCKED** — requires Kaggle images + trained checkpoints. No metrics fabricated.
+- Replacement image dataset: **fashion-product catalog** (`ashraq/fashion-product-images-small`, 384x512 derivative), 44,072 real product images with category/gender/usage metadata. Wired in via `training/prepare_fashion_products.py`.
+- **Trained and evaluated on leak-free splits:** CNN categorizer held-out **98.41%** accuracy; compatibility pseudo-outfit held-out **ROC AUC 0.833 / 76.1%** accuracy; 41 tests pass. See "Measured Results" and `TEST_REPORT.md`.
+- Polyvore metadata/splits remain in `datasets/polyvore/`; official Kaggle images are **not** downloaded, so Polyvore FITB/CP-AUC remain **BLOCKED**.
+- The catalog has no outfit labels, so compatibility training uses **weakly supervised pseudo-outfits**. Those metrics are labelled `PSEUDO_OUTFIT_WEAK_SUPERVISION`, never Polyvore benchmark results. No metrics fabricated.
 - Colab training notebooks are in `training/notebooks/`.
 
 ## Tech Stack
@@ -55,12 +57,22 @@ Copy-Item .env.example .env  # edit OPENWEATHERMAP_API_KEY if available
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-Current: **23 passed, 3 warnings** (2026-11-30).
+Current: **41 passed, 4 warnings** (2026-12-05).
 
 ## AI/Model Notes
-- **Categorizer**: uses fine-tuned ResNet18/MobileNetV2 checkpoint only. If checkpoint missing, API returns no auto-category prediction; user can set/correct manually.
+- **Categorizer**: uses fine-tuned ResNet18/MobileNetV2 checkpoint only. If checkpoint missing, API returns no auto-category prediction; user can set/correct manually. Checkpoints store `class_to_idx` so logits decode in deployment order.
 - **CLIP**: frozen ViT-B/32, 512-dim L2-normalized embedding stored in SQLite.
-- **Compatibility**: Transformer + learnable cross-attention + MLP+sigmoid. If checkpoint/embeddings unavailable, recommendation service uses a clearly labeled **heuristic fallback** (`score_source=heuristic`, `model_loaded=false`).
+- **Compatibility**: Transformer encoder + masked mean+std pooling + gated cross-attention + MLP+sigmoid (checkpoint-driven). If checkpoint/embeddings unavailable, the recommendation service uses a clearly labeled **heuristic fallback** (`score_source=heuristic`, `model_loaded=false`). Compatibility metrics on the catalog are weak-supervision pseudo-outfit numbers, not Polyvore benchmarks.
+
+## Measured Results (actual, leak-free splits)
+| Component | Metric | Value |
+|---|---|---|
+| CNN categorizer | Held-out accuracy (3,839 items, backend path) | **98.41%** (macro F1 0.893) |
+| Compatibility (pseudo-outfits) | Held-out ROC AUC | 0.833 |
+| Compatibility (pseudo-outfits) | Held-out accuracy @ 0.5 | 76.1% |
+| CLIP embeddings | Items embedded | 38,836 (512-dim, 0 errors) |
+
+Pseudo-outfit labels are rule-generated from catalog metadata (gender/usage/composition); they are **not** Polyvore FITB/CP-AUC. Full per-class metrics, confusion matrix, baselines and ablations are in `evaluation/results/*.json` and `TEST_REPORT.md`.
 
 ## Training (offline; not during API requests)
 See `docs/training_guide.md`, `training/notebooks/README.md`, and `training/`.
@@ -82,8 +94,15 @@ See `docs/training_guide.md`, `training/notebooks/README.md`, and `training/`.
 .\.venv\Scripts\python.exe training/train_compatibility.py --train <train.jsonl> --val <val.jsonl> --embeddings <embeddings.jsonl> --output backend/checkpoints/compatibility.pt
 ```
 
-## Evaluation (pending until data/checkpoints available)
-See `docs/dataset.md`. Do not fabricate results.
+## Dataset and Evaluation
+See `docs/dataset.md` for download and preparation. Do not fabricate results.
+
+Catalog pipeline (real images, weak-supervision compatibility):
+```powershell
+.\scripts\training\run_fashion_products.ps1
+```
+
+Polyvore FITB/CP-AUC (blocked until official images exist):
 ```powershell
 .\.venv\Scripts\python.exe evaluation/evaluate_fitb.py --help
 .\.venv\Scripts\python.exe evaluation/evaluate_cp_auc.py --help

@@ -1,0 +1,13 @@
+{
+  "evaluation": "FITB",
+  "status": "PENDING",
+  "date": "2026-11-29T15:44:44.082027+00:00",
+  "dataset": "datasets\\polyvore",
+  "checkpoint": "backend\\checkpoints\\compatibility.pt",
+  "split": "test",
+  "metrics": null,
+  "blockers": [
+    "Checkpoint not found: backend\\checkpoints\\compatibility.pt"
+  ],
+  "note": "No fabricated metrics. Implement/run full FITB scoring after dataset and trained checkpoint are available."
+}

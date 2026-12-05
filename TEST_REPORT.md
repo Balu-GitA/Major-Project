@@ -7,6 +7,8 @@
 | 2026-11-30 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Added 2 dataset-validation/alias tests; warnings: Starlette TestClient httpx deprecation, torch jit FutureWarning |
 | 2026-12-01 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Re-ran after image-resolution changes; same known deprecation warnings |
 | 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **23 passed, 3 warnings** | Re-ran after removing Re-PolyVore-specific work; same known deprecation warnings |
+| 2026-12-04 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **30 passed, 3 warnings** | Added 7 catalog tests (mapping, split determinism, pseudo-outfit composition/negatives); same known warnings |
+| 2026-12-05 | `.\.venv\Scripts\python.exe -m pytest tests/ -q` | **41 passed, 4 warnings** | Added compatibility architecture/padding/checkpoint tests and 4 split-dedupe tests; extra warning: PyTorch nested-tensor prototype notice |
 
 ## Test Coverage by Area
 | Area | Tests | Status |
@@ -14,8 +16,10 @@
 | API (health, upload CRUD, validation, dedupe, feedback) | 8 | PASS |
 | Database (CRUD, category filter, isolated tmp DB) | 2 | PASS |
 | Dataset/preprocess (mapping, cleaning, leakage, negatives, end-to-end synthetic, filename aliases, validation) | 8 | PASS |
-| Models (categorizer/embedder/compatibility placeholder/status behavior) | 3 | PASS |
+| Models (categorizer order, embedder placeholder, compatibility forward/padding/checkpoint round-trip/status) | 10 | PASS |
 | Recommendations (empty wardrobe, minimal wardrobe scored outfit) | 2 | PASS |
+| Catalog preparation (mapping, split determinism, pseudo-outfit composition/negatives) | 7 | PASS |
+| Split dedupe (content-hash assignment, determinism, ratio, spanning-group audit) | 4 | PASS |
 
 ## Smoke Checks (actual)
 | Date | Check | Result |
@@ -67,11 +71,136 @@ Command: `.\.venv-gpu\Scripts\python.exe training\verify_gpu.py`
 |---|---|---|---|
 | FITB Accuracy | PENDING | Replacement image dataset not yet supplied; trained compatibility checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_fitb.py --dataset datasets/polyvore --images <image-root> --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/fitb.json` |
 | CP AUC | PENDING | Replacement image dataset/checkpoint missing | `.\.venv\Scripts\python.exe evaluation/evaluate_cp_auc.py --dataset datasets/polyvore --images <image-root> --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/cp_auc.json` |
-| Ablation (weather/occasion on/off) | PENDING | Needs fixed wardrobe fixture/DB and reproducible run | `.\.venv\Scripts\python.exe evaluation/ablation_study.py --wardrobe <fixture> --output evaluation/results/ablation.json` |
+| Ablation (weather/occasion on/off) | **PASSED** (20-item held-out catalog fixture) | None | `.\.venv\Scripts\python.exe evaluation/ablation_study.py --from-catalog --checkpoint backend/checkpoints/compatibility.pt --output evaluation/results/ablation.json` |
 | Qualitative user ratings (1-5) | PENDING | Requires real demo users/wardrobe session | Collect ratings via UI; export/record mean, count, stddev in `evaluation/results/qualitative.json` |
 
 ## Limitations
 - The original `.venv` remains CPU-only; GPU work uses the separate `.venv-gpu` (CUDA verified).
-- Checkpoints are gitignored runtime artifacts; recommendations use `score_source=heuristic` until trained checkpoints are loaded.
-- No image dataset is currently configured; the Re-PolyVore mirror was removed at the user's request. Image-level validation, preprocessing, embeddings, training and FITB/CP evaluation remain blocked until a replacement dataset is supplied and validated.
-- Ablation and qualitative ratings remain pending until a fixed fixture and real user rating session are available.
+- Checkpoints are gitignored runtime artifacts. When both the compatibility checkpoint and item embeddings are present the service reports `score_source=transformer+context`; otherwise it falls back to a clearly labeled `score_source=heuristic`.
+- Polyvore FITB/CP-AUC remain blocked: official Polyvore images are absent and the replacement catalog has no outfit labels or matching item ids.
+- Catalog compatibility results are weak supervision over rule-generated pseudo-outfits, not a human-curated benchmark.
+- Qualitative user ratings remain pending until a real user rating session is available.
+- Outerwear categorization has low held-out recall (0.46) because the class has few unique examples; the model still predicts it rarely.
+
+## Catalog Dataset Preparation (actual, 2026-12-04)
+Commands:
+```powershell
+.\.venv\Scripts\python.exe -m training.download_fashion_products
+.\.venv\Scripts\python.exe -m training.prepare_fashion_products --raw-root datasets/fashion_product/raw_384 --out-root datasets/fashion_product --max-per-class 4000
+.\.venv\Scripts\python.exe -m training.build_pseudo_outfits --items datasets/fashion_product/items.jsonl --output datasets/processed --train 12000 --val 1500 --test 1500 --min-pool 8
+```
+
+| Check | Result |
+|---|---|
+| Parquet shards | 5/5 downloaded; 2,030,920,858 bytes (size-verified) |
+| Source rows | 44,072 |
+| Wearable items kept | 38,836 |
+| Corrupt images | 0 |
+| Skipped non-fashion | 2,270 |
+| Skipped unsupported article types | 2,966 (Dresses, Sarees, innerwear, nightwear, etc.; counted in `summary.json`) |
+| Categories | Tops 15,286 / Bottoms 2,701 / Shoes 9,209 / Outerwear 299 / Accessories 11,341 |
+| Item-level splits | train 31,070 / val 3,927 / test 3,839 (item ids disjoint) |
+| Split leak audit | 616 duplicate-image groups (742 extra items); **after content-hash regroup, 0 groups span splits** (`datasets/fashion_product/split_dedupe_audit.json`) |
+| Image sizes | 38,820 at 384x512 plus 16 near-size variants |
+| Pseudo-outfits | 12,000 train / 1,500 val / 1,500 test positives; 12,000 / 1,500 / 1,500 matched negatives |
+| Negative rules | gender-mismatch 5,705 + usage-mismatch 6,295 (train) |
+
+> **2026-12-05 data-quality correction:** Splits were originally hashed from item id, which placed 259 duplicate-image groups (591 items) across split boundaries — 64 test images were byte-identical to training images. Splits now hash image content (`training/prepare_fashion_products.py`, `training/regroup_splits_by_image.py`). The audit reports `groups_spanning_splits: 0`. Models were retrained on the corrected splits; only post-fix numbers are reported below.
+
+## Catalog Training / Evaluation (actual, 2026-12-04)
+Commands:
+```powershell
+.\.venv-gpu\Scripts\python.exe training\train_categorizer.py --data-root datasets\fashion_product\categorizer --output backend\checkpoints\categorizer.pt --epochs 6 --batch-size 16 --max-per-class 3000 --unfreeze last
+.\.venv-gpu\Scripts\python.exe training\extract_embeddings.py --images datasets\fashion_product\images --output datasets\processed\embeddings.jsonl --ids-file datasets\processed\available_item_ids.json --batch-size 16 --device cuda
+.\.venv-gpu\Scripts\python.exe training\train_compatibility.py --train datasets\processed\compatibility_train.jsonl --val datasets\processed\compatibility_val.jsonl --embeddings datasets\processed\embeddings.jsonl --output backend\checkpoints\compatibility.pt --epochs 6 --batch-size 16
+.\.venv-gpu\Scripts\python.exe evaluation\evaluate_pseudo_outfits.py --records datasets\processed\compatibility_test.jsonl --embeddings datasets\processed\embeddings.jsonl --checkpoint backend\checkpoints\compatibility.pt --output evaluation\results\pseudo_outfits.json
+```
+
+| Model | Metric | Result | Notes |
+|---|---|---:|---|
+| CNN Categorizer | Train-tree val accuracy | **98.91%** | Fine-tuned ResNet18, 6 epochs, corrected leak-free tree |
+| CNN Categorizer | **Held-out test accuracy** | **98.41%** | 3,839 items through the backend `Categorizer.predict` path |
+| CNN Categorizer | Held-out macro F1 / weighted F1 | **0.893** / **0.984** | Outerwear is the weak class (F1 0.52, 26 samples) |
+| CLIP Embeddings | Count | 38,836 | 512-dim vectors; 0 errors |
+| Compatibility | Held-out ROC AUC (pseudo) | **0.833** | Weak supervision; leak-free splits |
+| Compatibility | Held-out accuracy (pseudo) | **76.1%** | Threshold 0.5 |
+
+### CNN categorizer held-out evaluation (actual, 2026-12-05)
+Command:
+```powershell
+.\.venv\Scripts\python.exe evaluation\evaluate_categorizer.py `
+    --checkpoint backend\checkpoints\categorizer.pt --check-image-hashes `
+    --output evaluation\results\categorizer_test.json
+```
+
+| Check | Result |
+|---|---|
+| Samples scored | 3,839 / 3,839 (0 missing) |
+| Item-id overlap (test vs train / val) | 0 / 0 |
+| Exact image-hash overlap (test vs train / val) | **0 / 0** (duplicates within test: 74) |
+| Checkpoint `class_to_idx` | `{Tops:0, Bottoms:1, Shoes:2, Outerwear:3, Accessories:4}` |
+| Accuracy | 98.41% |
+| Precision / recall / F1 (macro) | 0.909 / 0.881 / 0.893 |
+| Precision / recall / F1 (weighted) | 0.984 / 0.984 / 0.984 |
+| Mean confidence | see `evaluation/results/categorizer_test.json` |
+
+Per-class:
+
+| Class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Tops | 0.984 | 0.986 | 0.985 | 1,537 |
+| Bottoms | 0.985 | 0.977 | 0.981 | 263 |
+| Shoes | 0.998 | 0.992 | 0.995 | 887 |
+| Outerwear | 0.600 | 0.462 | 0.522 | 26 |
+| Accessories | 0.980 | 0.989 | 0.985 | 1,126 |
+
+Confusion matrix (rows = truth, cols = Tops/Bottoms/Shoes/Outerwear/Accessories):
+```
+[[1515,   2,   0,   6,  14],
+ [   3, 257,   1,   0,   2],
+ [   0,   0, 880,   1,   6],
+ [  13,   0,   0,  12,   1],
+ [   8,   2,   1,   1, 1114]]
+```
+The 98.41% held-out accuracy is consistent with the 98.91% validation accuracy. Outerwear recall is low because only 26 held-out items exist (245 train images); most Outerwear errors are predicted as Tops.
+
+### Compatibility architecture ablation (actual, identical 8,000-train split)
+| Model | Val AUC | Test AUC |
+|---|---:|---:|
+| MLP on masked mean embedding | 0.690 | 0.641 |
+| Transformer encoder, no cross-attention | 0.551 | 0.515 |
+| Transformer, legacy single-query cross-attention | 0.540 | 0.501 |
+| Transformer, mean+std + gated cross-attention | 0.821 | 0.800 |
+| **Full trained checkpoint (24,000 train items)** | — | **0.833** |
+
+Cheap baselines on the same held-out pseudo-outfit split: random 0.486, rule (color/composition) 0.466, CLIP mean cosine 0.565, logistic regression (mean+std, C=0.01) 0.685. The corrected model beats every baseline. Capacity check on 128 real pseudo-outfits: all variants reach train AUC 0.98-1.00 but held-out AUC stays near chance, confirming the remaining ceiling is the weak label signal, not a broken model.
+
+> **Note on compatibility:** The original 6-epoch run scored ROC AUC 0.508 (chance). That was an **architecture defect** — a single cross-attention query with full-scale `N(0,1)` category embeddings collapsed scores to a constant. The head was replaced with masked mean+std pooling plus a gate-initialized cross-attention term (`pooling=mean_std_gated_cross`, `category_scale=0.1`, `category_init_std=0.02`); the same data/splits then reach AUC 0.833. These are **weak-supervision pseudo-outfit** numbers, never Polyvore FITB/CP-AUC.
+
+## Backend End-to-End Verification (actual, 2026-12-05)
+Fresh isolated DB; real catalog test images uploaded; CPU inference path.
+
+| Check | Result |
+|---|---|
+| `GET /health` | 200, `status=ok`, models reported |
+| Upload 4 owned items (Tops/Bottoms/Shoes/Accessories) | 201, CLIP embedding stored, categories correct |
+| Auto-categorize (category omitted) on 12 fresh test images | **12/12 correct** across Tops/Bottoms/Shoes/Outerwear |
+| `GET /recommendations` (Casual, 22C Clear) | 200; 2 outfits; `model_loaded=true`; `score_source=transformer+context` |
+| Recommendations ⊆ owned wardrobe | **true** (no external items) |
+| `Formal` + Rain + 3C | 200; context `season=winter`, manual weather fallback |
+| Explanation text | includes occasion, weather summary, and scoring source |
+
+### Weather/Occasion Ablation (actual, 2026-12-05)
+Command:
+```powershell
+.\.venv\Scripts\python.exe evaluation\ablation_study.py --from-catalog --checkpoint backend\checkpoints\compatibility.pt --output evaluation\results\ablation.json
+```
+20-item deterministic held-out catalog fixture (`evaluation/results/ablation.json`), all scored via `transformer+context`:
+
+| Comparison | Top-K Overlap | Top-1 Changed | Mean Score Delta |
+|---|---:|---|---:|
+| `weather_effect` (`24C clear` vs `5C snow`, `Casual`) | 0.0 | `true` | -0.1484 |
+| `occasion_effect` (`Casual` vs `Formal`, `24C clear`) | 1.0 | `false` | +0.0333 |
+| `combined_effect` (`Casual 24C clear` vs `Formal 5C snow`) | 0.0 | `true` | -0.1766 |
+
+Polyvore FITB/CP-AUC remain **PENDING/BLOCKED** and will not be replaced by catalog pseudo-outfit numbers.
