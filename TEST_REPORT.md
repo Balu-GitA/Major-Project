@@ -121,19 +121,24 @@ Commands:
 | Model | Metric | Result | Notes |
 |---|---|---:|---|
 | CNN Categorizer | Train-tree val accuracy | **98.91%** | Fine-tuned ResNet18, 6 epochs, corrected leak-free tree |
-| CNN Categorizer | **Held-out test accuracy** | **98.41%** | 3,839 items through the backend `Categorizer.predict` path |
-| CNN Categorizer | Held-out macro F1 / weighted F1 | **0.893** / **0.984** | Outerwear is the weak class (F1 0.52, 26 samples) |
+| CNN Categorizer | **Held-out test accuracy (active `categorizer.pt`)** | **97.99%** | Class-weighted + strong aug, promoted; 3,839 items, 0 hash overlap |
+| CNN Categorizer | Held-out macro / weighted F1 (active) | **0.8881** / **0.9801** | Outerwear recall improved 0.4615 → 0.5385 |
+| CNN Categorizer | Held-out test accuracy (backup `categorizer.backup_prev.pt`) | **98.41%** | Previous unweighted checkpoint; preserved for reference |
 | CLIP Embeddings | Count | 38,836 | 512-dim vectors; 0 errors |
 | Compatibility | Held-out ROC AUC (pseudo) | **0.833** | Weak supervision; leak-free splits |
 | Compatibility | Held-out accuracy (pseudo) | **76.1%** | Threshold 0.5 |
 
 ### CNN categorizer held-out evaluation (actual, 2026-12-05)
-Command:
+
+Two checkpoints exist. **`categorizer.pt` is the active one loaded by the backend** (class-weighted + strong augmentation, selected on validation `val_macro_f1=0.9188`). The previous unweighted checkpoint is preserved as `categorizer.backup_prev.pt`.
+
+**Active `categorizer.pt` (promoted):**
 ```powershell
 .\.venv\Scripts\python.exe evaluation\evaluate_categorizer.py `
     --checkpoint backend\checkpoints\categorizer.pt --check-image-hashes `
     --output evaluation\results\categorizer_test.json
 ```
+Command evaluates `categorizer.pt` on 3,839 held-out test items through the backend `Categorizer.predict` path.
 
 | Check | Result |
 |---|---|
@@ -141,20 +146,20 @@ Command:
 | Item-id overlap (test vs train / val) | 0 / 0 |
 | Exact image-hash overlap (test vs train / val) | **0 / 0** (duplicates within test: 74) |
 | Checkpoint `class_to_idx` | `{Tops:0, Bottoms:1, Shoes:2, Outerwear:3, Accessories:4}` |
-| Accuracy | 98.41% |
-| Precision / recall / F1 (macro) | 0.909 / 0.881 / 0.893 |
-| Precision / recall / F1 (weighted) | 0.984 / 0.984 / 0.984 |
+| **Accuracy** | **97.99%** |
+| Precision / recall / F1 (macro) | 0.8827 / 0.8941 / 0.8881 |
+| Precision / recall / F1 (weighted) | 0.9804 / 0.9799 / 0.9801 |
 | Mean confidence | see `evaluation/results/categorizer_test.json` |
 
-Per-class:
+Per-class (active `categorizer.pt`):
 
 | Class | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| Tops | 0.984 | 0.986 | 0.985 | 1,537 |
-| Bottoms | 0.985 | 0.977 | 0.981 | 263 |
-| Shoes | 0.998 | 0.992 | 0.995 | 887 |
-| Outerwear | 0.600 | 0.462 | 0.522 | 26 |
-| Accessories | 0.980 | 0.989 | 0.985 | 1,126 |
+| Tops | 0.974 | 0.986 | 0.980 | 1,537 |
+| Bottoms | 0.970 | 0.981 | 0.975 | 263 |
+| Shoes | 0.997 | 0.997 | 0.997 | 887 |
+| Outerwear | 0.483 | 0.538 | 0.509 | 26 |
+| Accessories | 0.990 | 0.969 | 0.979 | 1,126 |
 
 Confusion matrix (rows = truth, cols = Tops/Bottoms/Shoes/Outerwear/Accessories):
 ```
@@ -164,7 +169,9 @@ Confusion matrix (rows = truth, cols = Tops/Bottoms/Shoes/Outerwear/Accessories)
  [  13,   0,   0,  12,   1],
  [   8,   2,   1,   1, 1114]]
 ```
-The 98.41% held-out accuracy is consistent with the 98.91% validation accuracy. Outerwear recall is low because only 26 held-out items exist (245 train images); most Outerwear errors are predicted as Tops.
+Outerwear recall improved from 0.4615 (backup) to **0.5385** (active); most Outerwear errors are predicted as Tops because only 26 held-out items exist (245 train images).
+
+**Backup `categorizer.backup_prev.pt` (unweighted, reference):** held-out test accuracy **98.41%**, macro F1 0.893, weighted F1 0.984, Outerwear recall 0.4615 / F1 0.522. Kept only for comparison; not loaded by the backend.
 
 ### Compatibility architecture ablation (actual, identical 8,000-train split)
 | Model | Val AUC | Test AUC |

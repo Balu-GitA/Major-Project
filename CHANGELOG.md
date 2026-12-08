@@ -148,3 +148,13 @@
 - `docs/demo_and_screenshot_checklist.md` & 2 new tests in `tests/test_app_quality.py` (occasion fallback + feedback analyzer pipeline).
 - Full test suite: **48 passed, 4 warnings**.
 
+## [0.10.2] - 2026-12-08 - Fix Test Paths and Polish Streamlit UI Theme
+### Fixed
+- `tests/test_app_quality.py`: `test_frontend_pages_exist_and_compile` now resolves frontend files relative to the project root so it passes from any working directory.
+### Changed
+- `web_app/app.py`: minimal editorial theme (hero card, pill badges, metric cards), project-root `sys.path` injection, sidebar radio with compact labels, backend model pills on home page, upload preview panel, expander for item details, bordered wardrobe/recommendation cards, rank-numbered outfits with compatibility metric.
+- `.streamlit/config.toml` (new): light theme (`primaryColor #334155`, `backgroundColor #F8FAFC`).
+### Verified
+- Full test suite: **48 passed, 4 warnings** (all upstream/PyTorch notices, documented).
+- PROJECT_PLAN.md unchanged. No credentials, datasets, images, or `.pt` files in the commit.
+

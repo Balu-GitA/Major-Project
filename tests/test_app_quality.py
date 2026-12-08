@@ -140,13 +140,14 @@ def test_static_image_path_traversal_rejected(client):
 
 
 def test_frontend_pages_exist_and_compile():
+    project_root = Path(__file__).resolve().parent.parent
     files = [
-        Path("web_app/app.py"),
-        Path("web_app/api_client.py"),
-        Path("web_app/pages/1_Upload.py"),
-        Path("web_app/pages/2_Wardrobe.py"),
-        Path("web_app/pages/3_Recommend.py"),
-        Path("web_app/pages/4_Feedback.py"),
+        project_root / "web_app/app.py",
+        project_root / "web_app/api_client.py",
+        project_root / "web_app/pages/1_Upload.py",
+        project_root / "web_app/pages/2_Wardrobe.py",
+        project_root / "web_app/pages/3_Recommend.py",
+        project_root / "web_app/pages/4_Feedback.py",
     ]
     for path in files:
         assert path.exists(), f"Missing frontend file: {path}"

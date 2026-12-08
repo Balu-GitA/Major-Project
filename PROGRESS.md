@@ -52,7 +52,7 @@ Training is complete on **leak-free splits**: CNN categorizer held-out accuracy 
 - Outerwear categorization recall is low (0.46) because the class has few unique images.
 
 ## Latest Checkpoint
-2026-12-05: Retrained categorizer (held-out 98.41%, 0 hash leakage) and compatibility (held-out AUC 0.833) on leak-free splits; produced baselines/ablation and categorizer evaluation reports; verified backend inference end-to-end; 41 tests pass. Polyvore FITB/CP remain blocked.
+2026-12-08: Committed `fix: resolve test paths and polish Streamlit UI theme` (tests/test_app_quality.py path fix, web_app/app.py minimal theme, .streamlit/config.toml). Active categorizer checkpoint `categorizer.pt`: held-out test accuracy **97.99%**, macro F1 0.8881, Outerwear recall 0.5385 (class-weighted + strong aug, `val_macro_f1 0.9188`); previous unweighted `categorizer.backup_prev.pt`: held-out **98.41%** (reference only). Compatibility held-out AUC **0.833 / 76.1%** (weak supervision). Full test suite **48 passed**. Polyvore FITB/CP-AUC and qualitative ratings remain blocked pending genuine Polyvore images / a real user session.
 
 ## Notes
 - D:\Major untouched. PROJECT_PLAN.md immutable. Deviations/blockers in DECISIONS.md.
