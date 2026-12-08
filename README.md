@@ -8,14 +8,20 @@ https://github.com/Balu-GitA/Major-Project
 ## Status (honest)
 - Phases 0–9 and 11: implemented; Phase 1 complete after metadata validation.
 - Replacement image dataset: **fashion-product catalog** (`ashraq/fashion-product-images-small`, 384x512 derivative), 44,072 real product images with category/gender/usage metadata. Wired in via `training/prepare_fashion_products.py`.
-- **Trained and evaluated on leak-free splits:** CNN categorizer held-out **98.41%** accuracy; compatibility pseudo-outfit held-out **ROC AUC 0.833 / 76.1%** accuracy; 41 tests pass. See "Measured Results" and `TEST_REPORT.md`.
+- **Trained and evaluated on leak-free splits:** CNN categorizer held-out **97.99%** accuracy (active class-weighted checkpoint; previous unweighted backup 98.41%); compatibility pseudo-outfit held-out **ROC AUC 0.833 / 76.1%** accuracy; **48 tests pass**. See "Measured Results" and `TEST_REPORT.md`.
 - Polyvore metadata/splits remain in `datasets/polyvore/`; official Kaggle images are **not** downloaded, so Polyvore FITB/CP-AUC remain **BLOCKED**.
 - The catalog has no outfit labels, so compatibility training uses **weakly supervised pseudo-outfits**. Those metrics are labelled `PSEUDO_OUTFIT_WEAK_SUPERVISION`, never Polyvore benchmark results. No metrics fabricated.
 - Colab training notebooks are in `training/notebooks/`.
 
-## Tech Stack
-- Frontend: Streamlit (lightweight; no DL models loaded in frontend)
-- Backend: FastAPI + Uvicorn + Pydantic
+## Frontend: Closet AI (Streamlit)
+Minimal editorial fashion application with neutral palette, responsive clothing gallery, and lookbook-style outfit recommendations. Runs on the existing Streamlit architecture — no framework migration.
+
+- Pages: Overview, My Wardrobe, Add Clothing, Style Studio, Feedback
+- Centralized design system: `web_app/styles.py` (design tokens) + `web_app/components.py` (reusable UI)
+- Brand: **Closet AI** — "Your wardrobe. Reimagined."
+- Responsive from 360px to 1440px; LAN mobile access preserved via `scripts/start.ps1 -Lan`
+
+## Backend: FastAPI + Uvicorn + Pydantic
 - Database: SQLite
 - AI: PyTorch, Torchvision, ResNet18/MobileNetV2 (categorizer), CLIP ViT-B/32 (embeddings), Transformer encoder + learnable cross-attention + MLP (compatibility)
 - Weather: OpenWeatherMap API (manual fallback when unavailable)
@@ -57,7 +63,7 @@ Copy-Item .env.example .env  # edit OPENWEATHERMAP_API_KEY if available
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
-Current: **41 passed, 4 warnings** (2026-12-05).
+Current: **48 passed, 4 warnings** (2026-12-08).
 
 ## AI/Model Notes
 - **Categorizer**: uses fine-tuned ResNet18/MobileNetV2 checkpoint only. If checkpoint missing, API returns no auto-category prediction; user can set/correct manually. Checkpoints store `class_to_idx` so logits decode in deployment order.
@@ -67,7 +73,7 @@ Current: **41 passed, 4 warnings** (2026-12-05).
 ## Measured Results (actual, leak-free splits)
 | Component | Metric | Value |
 |---|---|---|
-| CNN categorizer | Held-out accuracy (3,839 items, backend path) | **98.41%** (macro F1 0.893) |
+| CNN categorizer | Held-out accuracy (3,839 items, backend path) | **97.99%** (macro F1 0.8881; previous unweighted backup 98.41%) |
 | Compatibility (pseudo-outfits) | Held-out ROC AUC | 0.833 |
 | Compatibility (pseudo-outfits) | Held-out accuracy @ 0.5 | 76.1% |
 | CLIP embeddings | Items embedded | 38,836 (512-dim, 0 errors) |

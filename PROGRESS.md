@@ -24,6 +24,7 @@ Training is complete on **leak-free splits**: CNN categorizer held-out accuracy 
 - Phase 8: Recommendation UI with scores/explanations/feedback
 - Phase 9: Local deployment scripts, image serving, smoke checks
 - Phase 11: Docs (README, API, arch, dataset, training, deployment, user manual, literature, demo, viva), final delivery report
+- **UI Redesign (Closet AI):** Complete frontend redesign — premium minimal editorial fashion aesthetic. New `web_app/styles.py` (centralized design tokens/CSS), `web_app/components.py` (reusable UI components), rewritten `web_app/app.py` with Closet AI branding, responsive shell navigation (Overview / My Wardrobe / Add Clothing / Style Studio / Feedback), lookbook-style outfit recommendations, professional clothing gallery, and mobile-responsive layouts. All existing backend functionality preserved.
 - Local GPU: separate `.venv-gpu` with torch 2.14.1+cu126 / torchvision 0.29.1+cu126; CUDA, tensor op, CNN, CLIP fp16 and Transformer forward passes verified PASS
 - Image loading: generic stem/category-folder image resolution so a replacement image root can be dropped in without code changes
 - Training: AMP, gradient accumulation, small batches, worker controls, latest-checkpoint recovery and resume added to CNN + Transformer trainers
@@ -31,7 +32,7 @@ Training is complete on **leak-free splits**: CNN categorizer held-out accuracy 
 - Evaluation: real FITB and CP-AUC scripts implemented (skip incomplete items, no fabricated metrics)
 - Catalog tooling: resumable downloader, adapter/preparation, pseudo-outfit builder, weak-supervision evaluator, and end-to-end pipeline script
 - Data quality: splits now keyed on image content hash; 259 duplicate-image groups (591 items) that crossed splits regrouped to **0** spanning groups (train 31,070 / val 3,927 / test 3,839)
-- CNN categorizer retrained on the corrected tree; **held-out 98.41% accuracy**, 0 image-hash overlap with train/val; per-class/confusion metrics in `evaluation/results/categorizer_test.json`
+- CNN categorizer retrained on the corrected tree; **held-out 97.99% accuracy** (active class-weighted checkpoint; previous unweighted backup `categorizer.backup_prev.pt` 98.41% preserved), macro F1 0.8881, Outerwear recall 0.5385, 0 image-hash overlap with train/val; per-class/confusion metrics in `evaluation/results/categorizer_test.json`
 - Compatibility architecture fixed (masked mean+std pooling + gated cross-attention); **held-out ROC AUC 0.833 / accuracy 76.1%**, above random 0.486, rule 0.466, CLIP cosine 0.565, logistic regression 0.685
 - Ablation + baselines report in `evaluation/results/compatibility_baselines.json`; regression tests for architecture, padding invariance and checkpoint round-trip
 - Backend e2e: owned-wardrobe-only recommendations, `score_source=transformer+context`, weather/occasion conditioning, 12/12 auto-categorization
@@ -52,7 +53,7 @@ Training is complete on **leak-free splits**: CNN categorizer held-out accuracy 
 - Outerwear categorization recall is low (0.46) because the class has few unique images.
 
 ## Latest Checkpoint
-2026-12-08: Committed `fix: resolve test paths and polish Streamlit UI theme` (tests/test_app_quality.py path fix, web_app/app.py minimal theme, .streamlit/config.toml). Active categorizer checkpoint `categorizer.pt`: held-out test accuracy **97.99%**, macro F1 0.8881, Outerwear recall 0.5385 (class-weighted + strong aug, `val_macro_f1 0.9188`); previous unweighted `categorizer.backup_prev.pt`: held-out **98.41%** (reference only). Compatibility held-out AUC **0.833 / 76.1%** (weak supervision). Full test suite **48 passed**. Polyvore FITB/CP-AUC and qualitative ratings remain blocked pending genuine Polyvore images / a real user session.
+2026-12-08: Committed `feat: redesign wardrobe application with premium minimal responsive UI` (web_app/app.py redesign, web_app/styles.py design system, web_app/components.py reusable UI, UI_REDESIGN_PLAN.md). Frontend rebranded to **Closet AI** with minimal editorial fashion aesthetic; responsive shell navigation; lookbook-style outfit recommendations; professional clothing gallery. All 48 tests pass. Backend and all three trained checkpoints load successfully. End-to-end functional test passed (upload → transformer-scored recommendations → feedback). Polyvore FITB/CP-AUC and qualitative ratings remain blocked pending genuine Polyvore images / a real user session.
 
 ## Notes
 - D:\Major untouched. PROJECT_PLAN.md immutable. Deviations/blockers in DECISIONS.md.

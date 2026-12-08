@@ -158,3 +158,23 @@
 - Full test suite: **48 passed, 4 warnings** (all upstream/PyTorch notices, documented).
 - PROJECT_PLAN.md unchanged. No credentials, datasets, images, or `.pt` files in the commit.
 
+## [0.11.0] - 2026-12-08 - Closet AI Premium Frontend Redesign
+### Added
+- `web_app/styles.py`: centralized design system — design tokens (neutral `#FAF9F6`/`#FFFFFF`/`#242424`/`#757575`/`#78866B` accent, `#E5E5E5` borders) and scoped editorial CSS.
+- `web_app/components.py`: reusable UI components (brand wordmark, page shell, navigation items, alerts, empty states, dividers, wardrobe grid, outfit lookbook, rating control, image renderer).
+- `UI_REDESIGN_PLAN.md`: full redesign plan covering design system, branding, navigation, every page, responsive breakpoints, UX improvements, frontend architecture, performance, QA, and testing.
+### Changed
+- `web_app/app.py`: complete rewrite rebranded to **Closet AI** ("Your wardrobe. Reimagined."). Minimal editorial fashion aesthetic — no block-by-block dashboard, no unnecessary cards/pills/badges/gradients/shadows, clothing photography as primary visual focus. Responsive shell navigation (Overview / My Wardrobe / Add Clothing / Style Studio / Feedback). Lookbook-style outfit recommendations in Style Studio. Professional responsive clothing gallery in My Wardrobe. Drag-and-drop-inspired upload in Add Clothing. Elegant feedback form. All 5 pages verified working via browser automation.
+- `README.md`, `PROGRESS.md`, `TEST_REPORT.md`: updated with redesign details and corrected active-checkpoint accuracy (97.99% active class-weighted; 98.41% unweighted backup preserved).
+- Test count updated to **48 passed** across README/PROGRESS/CHANGELOG.
+### Preserved
+- 100% of existing backend functionality: wardrobe CRUD, auto-categorization, CLIP embeddings, Transformer compatibility scoring, weather/occasion recommendations, feedback, duplicate detection, SQLite persistence, heuristic fallback, LAN mobile access.
+- No retraining of models; no changes to model evaluation results; no fabricated metrics.
+- All 48 existing automated tests still pass.
+### Verified
+- Full test suite: **48 passed, 4 warnings**.
+- Browser automation: all 5 pages load without errors (Overview, My Wardrobe, Add Clothing, Style Studio, Feedback).
+- End-to-end functional test: upload → transformer-scored recommendations → feedback submission/history all pass.
+- Mobile responsive CSS at 768px and 480px breakpoints.
+- PROJECT_PLAN.md unchanged. No credentials, datasets, images, or `.pt` files committed.
+
